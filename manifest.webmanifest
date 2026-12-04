@@ -1,0 +1,27 @@
+{
+  "name": "巴陵接駁救護 V3｜偏遠地區接駁救護作業系統",
+  "short_name": "巴陵接駁 V3",
+  "description": "偏遠地區接駁救護流程、適應症動態檢核表（含時間戳記與 LINE 圖片分享）及即時 GPS 接駁點距離導航。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#dceefb",
+  "theme_color": "#e8f3fb",
+  "lang": "zh-Hant-TW",
+  "categories": ["medical", "navigation", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
