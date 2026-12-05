@@ -1042,7 +1042,7 @@
     ctx.fillText('一、致命性過敏性休克 CHECK LIST', PAD + 26, y + 48);
     ctx.fillStyle = '#475569';
     ctx.font = `600 20px ${FONT_SANS}`;
-    ctx.fillText('致命性過敏反應包含下列臨床表現（已勾選項目末尾附註時間戳記）：', PAD + 26, y + 78);
+    ctx.fillText('經動植物螫咬傷或服用食藥物後，有下列致命性過敏反應臨床表現（已勾選附註時間）：', PAD + 26, y + 78, CARD_W - 52);
 
     let cy = y + 96;
     s1CoreOrdered.forEach((r) => {
