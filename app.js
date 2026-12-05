@@ -46,12 +46,11 @@
     anaphylaxisCore: [
       { id: 'ana_c1', plain: '意識不清', parts: [['t', '意識不清']] },
       { id: 'ana_c2', plain: '出現喘鳴音（Stridor）或哮喘音（Wheezing）', parts: [['t', '出現 '], ['redb', '喘鳴音（Stridor）或哮喘音（Wheezing）']] },
-      { id: 'ana_c3', plain: '發紺', parts: [['t', '發紺']] },
       { id: 'ana_c4', plain: '有發生在嘴唇、舌頭及眼眶周圍等黏膜組織等血管性水腫', parts: [['t', '有發生在嘴唇、舌頭及眼眶周圍等黏膜組織等 '], ['redb', '血管性水腫']] },
       {
         id: 'ana_c5',
-        plain: '收縮壓小於 90 mmHg 或其他休克徵狀（如皮膚濕冷、微血管充填時間大於 2 秒等）',
-        parts: [['t', '收縮壓小於 '], ['redb', '90 mmHg'], ['t', ' 或其他休克徵狀（如皮膚濕冷、微血管充填時間 '], ['redb', '大於 2 秒'], ['t', ' 等）']]
+        plain: '收縮壓小於 90 mmHg 或其他休克徵狀',
+        parts: [['t', '收縮壓小於 '], ['redb', '90 mmHg'], ['t', ' 或其他休克徵狀']]
       },
       { id: 'ana_c6', plain: '呼吸衰竭（須符合下方「呼吸衰竭細項」任一表現）', parts: [['redb', '呼吸衰竭'], ['t', '（須符合下方「呼吸衰竭細項」任一表現）']] }
     ],
@@ -487,8 +486,34 @@
   const VALID_PAGES = Object.freeze(new Set(['page-workflow', 'page-checklist', 'page-locations']));
   const VALID_SECTIONS = Object.freeze(new Set(['section-anaphylaxis', 'section-intubation']));
 
+  let intubGuardScrollTargetId = 'section-intubation';
+
+  function openIntubationGuardModal(q) {
+    const modal = document.getElementById('modal-intub-guard');
+    const msgEl = document.getElementById('intub-guard-msg');
+    if (q.intRespHit && !q.intMustHit) {
+      intubGuardScrollTargetId = 'ck-intubation-must';
+      if (msgEl) {
+        msgEl.textContent = '「二、呼吸衰竭需活人插管個案」須同時符合兩大條件。目前僅勾選「條件 1｜呼吸衰竭表現」，尚未勾選「處置後條件（放置口咽呼吸道、BVM 及人工呼吸 2 分鐘後血氧仍無法維持 ＞ 90%）」，請補勾選或重置後再離開本畫面。';
+      }
+    } else {
+      intubGuardScrollTargetId = 'section-intubation';
+      if (msgEl) {
+        msgEl.textContent = '「二、呼吸衰竭需活人插管個案」須同時符合兩大條件。目前僅勾選「處置後條件」，尚未勾選「條件 1｜呼吸衰竭表現（至少一項）」，請補勾選或重置後再離開本畫面。';
+      }
+    }
+    if (modal) modal.hidden = false;
+  }
+
   function switchPage(pageId, scrollToTop = true) {
     if (!VALID_PAGES.has(pageId)) return;
+    if (state.activePage === 'page-checklist' && pageId !== 'page-checklist') {
+      const q = getChecklistQualification();
+      if (q.intRespHit !== q.intMustHit) {
+        openIntubationGuardModal(q);
+        return;
+      }
+    }
     state.activePage = pageId;
     document.querySelectorAll('.page-panel').forEach((panel) => {
       panel.classList.toggle('active', panel.id === pageId);
@@ -1764,6 +1789,24 @@
     document.getElementById('btn-clear-checks')?.addEventListener('click', clearAllChecks);
     document.getElementById('btn-reset-anaphylaxis')?.addEventListener('click', () => resetChecklistSection('anaphylaxis'));
     document.getElementById('btn-reset-intubation')?.addEventListener('click', () => resetChecklistSection('intubation'));
+    document.getElementById('btn-intub-guard-goto')?.addEventListener('click', () => {
+      const modal = document.getElementById('modal-intub-guard');
+      if (modal) modal.hidden = true;
+      const target = document.getElementById(intubGuardScrollTargetId) || document.getElementById('section-intubation');
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const sec = document.getElementById('section-intubation');
+        if (sec) {
+          sec.classList.add('jump-highlight');
+          setTimeout(() => sec.classList.remove('jump-highlight'), 1500);
+        }
+      }
+    });
+    document.getElementById('btn-intub-guard-reset')?.addEventListener('click', () => {
+      resetChecklistSection('intubation');
+      const modal = document.getElementById('modal-intub-guard');
+      if (modal) modal.hidden = true;
+    });
     document.getElementById('btn-share-line')?.addEventListener('click', openLineShareModal);
     document.getElementById('btn-share-line-top')?.addEventListener('click', openLineShareModal);
 
