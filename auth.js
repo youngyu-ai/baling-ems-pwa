@@ -22,17 +22,23 @@
   const KEY_IDENTITY = 'device_identity_ecdsa';
   const KEY_LICENSE = 'device_license_token';
   const KEY_REVOKED = 'cached_revoked_ids';
+  const KEY_RESET_MAP = 'cached_reset_before_map';
 
   const DEVICE_ID_RE = /^ALS-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/;
+  const TRIAL_ID_RE = /^TRIAL-[0-9A-Z]{4,16}$/;
   const TOKEN_RE = /^ALS1\.([A-Za-z0-9_-]{16,512})\.([A-Za-z0-9_-]{64,128})$/;
+  const isValidRevokeId = (id) => typeof id === 'string' && (DEVICE_ID_RE.test(id) || TRIAL_ID_RE.test(id));
 
   const authState = {
     deviceId: '',
     holder: '',
     exp: 0,
     iat: 0,
+    isShared: false,
+    tid: '',
     authorized: false,
-    revokedSet: new Set()
+    revokedSet: new Set(),
+    resetBefore: Object.create(null)
   };
 
   // --------------------------------------------------------------------------
@@ -63,7 +69,7 @@
     if (!unixSec || unixSec === 0) return '永久有效';
     const d = new Date(unixSec * 1000);
     const p2 = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}/${p2(d.getMonth() + 1)}/${p2(d.getDate())}`;
+    return `${d.getFullYear()}/${p2(d.getMonth() + 1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
   }
 
   // --------------------------------------------------------------------------
@@ -161,15 +167,30 @@
   // --------------------------------------------------------------------------
   // Revocation List (Online Refresh + Offline Cached Enforcement)
   // --------------------------------------------------------------------------
+  function sanitizeResetMap(raw) {
+    const out = Object.create(null);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    Object.keys(raw).forEach((k) => {
+      if (DEVICE_ID_RE.test(k)) {
+        const ts = Number(raw[k]);
+        if (Number.isFinite(ts) && ts > 0) out[k] = Math.floor(ts);
+      }
+    });
+    return out;
+  }
+
   async function loadRevocationList() {
     const merged = new Set();
+    let resetMap = Object.create(null);
     try {
       const cached = await vaultGet(KEY_REVOKED);
       if (Array.isArray(cached)) {
         cached.forEach((id) => {
-          if (typeof id === 'string' && DEVICE_ID_RE.test(id)) merged.add(id);
+          if (isValidRevokeId(id)) merged.add(id);
         });
       }
+      const cachedReset = await vaultGet(KEY_RESET_MAP);
+      resetMap = sanitizeResetMap(cachedReset);
     } catch (_) {}
 
     try {
@@ -186,21 +207,26 @@
         if (data && Array.isArray(data.revoked)) {
           const fresh = [];
           data.revoked.forEach((id) => {
-            if (typeof id === 'string' && DEVICE_ID_RE.test(id)) {
+            if (isValidRevokeId(id)) {
               fresh.push(id);
               merged.add(id);
             }
           });
-          // Replace cached revocation list with authoritative server list
+          const freshReset = sanitizeResetMap(data.resetBefore);
+          const plainReset = {};
+          Object.keys(freshReset).forEach((k) => { plainReset[k] = freshReset[k]; });
           await vaultSet(KEY_REVOKED, fresh);
+          await vaultSet(KEY_RESET_MAP, plainReset);
           authState.revokedSet = new Set(fresh);
+          authState.resetBefore = freshReset;
           return authState.revokedSet;
         }
       }
     } catch (_) {
-      // Offline in mountain dead zone -> rely cleanly on cached revocation list
+      // Offline in mountain dead zone -> rely cleanly on cached revocation list & reset map
     }
     authState.revokedSet = merged;
+    authState.resetBefore = resetMap;
     return merged;
   }
 
@@ -272,44 +298,75 @@
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       return { ok: false, reason: '授權憑證格式無效。' };
     }
-    if (payload.v !== 1 || typeof payload.did !== 'string' || !DEVICE_ID_RE.test(payload.did)) {
+
+    const isShared =
+      payload.v === 1 &&
+      payload.did === 'SHARED' &&
+      typeof payload.tid === 'string' &&
+      TRIAL_ID_RE.test(payload.tid);
+
+    if (!isShared && (payload.v !== 1 || typeof payload.did !== 'string' || !DEVICE_ID_RE.test(payload.did))) {
       return { ok: false, reason: '授權憑證版本或裝置編號無效。' };
     }
 
-    // Strict Single-Device Binding Check
-    if (payload.did !== expectedDeviceId) {
+    // Strict Single-Device Binding Check (skipped ONLY for admin-signed time-limited SHARED trial tokens)
+    if (!isShared && payload.did !== expectedDeviceId) {
       return {
         ok: false,
         reason: `此授權碼僅限綁定裝置「${payload.did}」，與本機申請碼「${expectedDeviceId}」不符，無法轉移至他機使用。`
       };
     }
 
-    // Revocation Check
+    // Revocation Check (enforces both per-device revocation and shared trial ID revocation)
     if (authState.revokedSet.has(expectedDeviceId)) {
       return {
         ok: false,
         reason: '此裝置授權已被管理員停用（吊銷），如需重新開通請聯繫管理員。'
       };
     }
+    if (isShared && authState.revokedSet.has(payload.tid)) {
+      return {
+        ok: false,
+        reason: `此限時共用試用金鑰（${payload.tid}）已被管理員提前停用。`
+      };
+    }
 
-    // Expiry Check
+    // Expiry, Not-Before & One-Click Reset/Delete (re-apply) Checks
     const nowSec = Math.floor(Date.now() / 1000);
     const exp = typeof payload.exp === 'number' && Number.isFinite(payload.exp) ? payload.exp : 0;
+    const nbf = typeof payload.nbf === 'number' && Number.isFinite(payload.nbf) ? payload.nbf : 0;
     const iat = typeof payload.iat === 'number' && Number.isFinite(payload.iat) ? payload.iat : 0;
+
+    const resetTs = authState.resetBefore[expectedDeviceId] || 0;
+    if (resetTs > 0 && iat <= resetTs) {
+      return {
+        ok: false,
+        reason: '此裝置原授權已被管理員刪除重設，請將本機申請碼傳給管理員重新申請新授權碼。'
+      };
+    }
+
+    if (isShared && exp <= 0) {
+      return { ok: false, reason: '限時試用金鑰必須包含有效到期時間。' };
+    }
+    if (nbf > 0 && nowSec < nbf) {
+      return { ok: false, reason: `此限時試用金鑰將於 ${formatDateYMD(nbf)} 起生效。` };
+    }
     if (exp > 0 && nowSec > exp) {
       return {
         ok: false,
-        reason: `此裝置授權已於 ${formatDateYMD(exp)} 到期，請向管理員重新申請續期。`
+        reason: `此授權已於 ${formatDateYMD(exp)} 到期失效，請向管理員申請正式單機授權。`
       };
     }
 
     return {
       ok: true,
       token,
-      did: payload.did,
+      did: isShared ? `${payload.tid}（本機 ${expectedDeviceId}）` : payload.did,
       holder: sanitizeHolder(payload.holder),
       iat,
-      exp
+      exp,
+      isShared,
+      tid: isShared ? payload.tid : ''
     };
   }
 
@@ -347,6 +404,8 @@
     authState.holder = verified.holder;
     authState.exp = verified.exp;
     authState.iat = verified.iat;
+    authState.isShared = Boolean(verified.isShared);
+    authState.tid = verified.tid || '';
 
     const gate = document.getElementById('auth-gate');
     const shell = document.getElementById('app-shell');
@@ -357,7 +416,9 @@
 
     const badge = document.getElementById('footer-auth-badge');
     if (badge) {
-      badge.textContent = `已授權裝置：${verified.holder}（${verified.did}）`;
+      badge.textContent = verified.isShared
+        ? `限時體驗授權：${verified.holder}（至 ${formatDateYMD(verified.exp)}）`
+        : `已授權裝置：${verified.holder}（${verified.did}）`;
       badge.hidden = false;
     }
 
@@ -371,7 +432,33 @@
     window.dispatchEvent(new CustomEvent('als-auth-unlocked', { detail: { did: verified.did, holder: verified.holder } }));
   }
 
+  async function recheckRuntimeAuth() {
+    if (!authState.authorized) return;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (authState.exp > 0 && nowSec > authState.exp) {
+      try { await vaultDelete(KEY_LICENSE); } catch (_) {}
+      showLockGate(`此授權已於 ${formatDateYMD(authState.exp)} 到期失效，請向管理員申請正式單機授權。`);
+      return;
+    }
+    await loadRevocationList();
+    if (authState.revokedSet.has(authState.deviceId) || (authState.tid && authState.revokedSet.has(authState.tid))) {
+      try { await vaultDelete(KEY_LICENSE); } catch (_) {}
+      showLockGate('此授權已被管理員停用（吊銷），如需重新開通請聯繫管理員。');
+      return;
+    }
+    const resetTs = authState.resetBefore[authState.deviceId] || 0;
+    if (resetTs > 0 && authState.iat <= resetTs) {
+      try { await vaultDelete(KEY_LICENSE); } catch (_) {}
+      showLockGate('此裝置原授權已被管理員刪除重設，請將本機申請碼傳給管理員重新申請新授權碼。');
+    }
+  }
+
   function bindAuthEvents() {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        recheckRuntimeAuth().catch(() => {});
+      }
+    });
     const copyBtn = document.getElementById('btn-copy-device-id');
     copyBtn?.addEventListener('click', async () => {
       if (!authState.deviceId) return;

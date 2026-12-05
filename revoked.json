@@ -1,7 +1,8 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-05T06:25:00Z",
+  "updatedAt": "2026-12-05T06:40:00Z",
   "revoked": [
     "ALS-C49C-4845-D15C"
-  ]
+  ],
+  "resetBefore": {}
 }
