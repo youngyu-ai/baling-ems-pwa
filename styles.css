@@ -245,13 +245,13 @@ button, select { cursor: pointer; }
   overflow: clip;
 }
 
-.mac-content { padding: 16px 20px 24px; }
+.mac-content { padding: 16px 20px 24px; overflow-anchor: none; }
 .page-panel { display: none; animation: pageFade 200ms var(--ease-mac); }
 .page-panel.active { display: block; }
 @keyframes pageFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
 /* ==========================================================================
-   Collapsible Sticky Glass Headers (Req #1 & Req #8)
+   Collapsible Sticky Glass Headers (Zero-Flicker GPU Composited)
    ========================================================================== */
 .collapsible-header {
   position: sticky;
@@ -265,7 +265,12 @@ button, select { cursor: pointer; }
   border: 1px solid var(--border-glass);
   box-shadow: var(--shadow-card);
   padding: 12px 16px;
-  transition: padding 220ms var(--ease-mac), box-shadow 220ms var(--ease-mac), border-radius 220ms var(--ease-mac);
+  transform: translateZ(0);
+  -webkit-transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  contain: layout style;
+  transition: padding 180ms var(--ease-mac), box-shadow 180ms var(--ease-mac);
 }
 
 [data-theme="dark"] .collapsible-header {
@@ -275,7 +280,6 @@ button, select { cursor: pointer; }
 
 .collapsible-header.is-collapsed {
   padding: 8px 14px;
-  border-radius: 15px;
   box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12), var(--specular-top);
 }
 
@@ -967,15 +971,33 @@ button, select { cursor: pointer; }
   box-shadow: 0 0 0 4px var(--accent-cyan-soft), var(--shadow-card);
 }
 
+.top-util-danger {
+  color: var(--accent-crimson);
+  border-color: var(--accent-crimson-border);
+  background: var(--accent-crimson-soft);
+}
+.top-util-danger:hover {
+  background: var(--accent-crimson-vivid);
+  border-color: transparent;
+  color: #ffffff;
+}
+
 .ck-section-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 8px 10px;
   padding-bottom: 10px;
   margin-bottom: 12px;
   border-bottom: 1px solid var(--border-subtle);
+}
+
+.ck-section-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
 }
 
 .ck-section-title {
@@ -986,6 +1008,28 @@ button, select { cursor: pointer; }
   font-size: 16.5px;
   font-weight: 800;
   color: var(--ink-primary);
+}
+
+.ck-section-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--accent-crimson-border);
+  background: var(--accent-crimson-soft);
+  color: var(--accent-crimson);
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease-mac), color var(--dur-fast) var(--ease-mac);
+}
+
+.ck-section-reset-btn:hover {
+  background: var(--accent-crimson-vivid);
+  border-color: transparent;
+  color: #ffffff;
 }
 
 .ck-subhead {
@@ -1579,13 +1623,14 @@ button, select { cursor: pointer; }
   .mac-content { padding: 10px 12px 18px; }
   .collapsible-header { top: 6px; padding: 10px 12px; }
   .collapsible-header.is-collapsed { padding: 7px 11px; }
-  .ch-top-row { flex-wrap: nowrap; gap: 6px; }
-  .ch-title-wrap { gap: 5px; align-items: center; overflow: hidden; }
-  .ch-title { font-size: 16.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .collapsible-header.is-collapsed .ch-title { font-size: 14.5px; }
+  .ch-top-row { flex-wrap: nowrap; gap: 4px; }
+  .ch-title-wrap { gap: 4px; align-items: center; overflow: hidden; }
+  .ch-title { font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .collapsible-header.is-collapsed .ch-title { font-size: 14px; }
   .ch-version-tag { display: none; }
-  .ch-actions { flex-wrap: nowrap; flex-shrink: 0; gap: 5px; }
-  .top-util-btn { min-height: 32px; padding: 0 8px; font-size: 11.5px; gap: 4px; white-space: nowrap; }
+  .ch-actions { flex-wrap: nowrap; flex-shrink: 0; gap: 4px; }
+  .top-util-btn { min-height: 30px; padding: 0 7px; font-size: 11px; gap: 3px; white-space: nowrap; }
+  .top-util-btn svg { width: 12px; height: 12px; }
   #btn-share-line-top { min-height: 32px; padding: 0 10px; font-size: 12px; gap: 5px; white-space: nowrap; }
   .ch-collapsed-pill .tag-pill { font-size: 11px; padding: 2px 7px; }
   .glass-card { padding: 14px 13px; }

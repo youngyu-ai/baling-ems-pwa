@@ -370,25 +370,55 @@
   }
 
   // --------------------------------------------------------------------------
-  // 6. Scroll-Up Collapsible Headers (Page 1, Page 2 & Page 3)
+  // 6. Zero-Flicker Scroll-Up Collapsible Headers (Page 1, Page 2 & Page 3)
   // --------------------------------------------------------------------------
-  function updateCollapsibleHeaders() {
-    const y = window.scrollY;
-    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    const headers = [
-      document.getElementById('header-workflow'),
-      document.getElementById('header-checklist'),
-      document.getElementById('header-locations')
-    ];
-    headers.forEach((h) => {
-      if (!h) return;
-      const collapsed = h.classList.contains('is-collapsed');
-      if (!collapsed && y > 68 && maxScroll > 140) {
-        h.classList.add('is-collapsed');
-      } else if (collapsed && y < 20) {
-        h.classList.remove('is-collapsed');
-      }
+  let lastScrollY = 0;
+  let collapseLockUntil = 0;
+  let scrollRafPending = false;
+
+  function resetCollapsibleHeaders() {
+    lastScrollY = 0;
+    collapseLockUntil = performance.now() + 320;
+    ['header-workflow', 'header-checklist', 'header-locations'].forEach((id) => {
+      document.getElementById(id)?.classList.remove('is-collapsed');
     });
+  }
+
+  function applyCollapsibleHeaderState() {
+    scrollRafPending = false;
+    const now = performance.now();
+    const y = Math.max(0, window.scrollY || 0);
+    const activeHdr = document.querySelector('.page-panel.active .collapsible-header');
+    if (!activeHdr) {
+      lastScrollY = y;
+      return;
+    }
+
+    const collapsed = activeHdr.classList.contains('is-collapsed');
+    if (now < collapseLockUntil) {
+      lastScrollY = y;
+      return;
+    }
+
+    const scrollingDown = y > lastScrollY + 2;
+    const scrollingUp = y < lastScrollY - 2;
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+    if (!collapsed && scrollingDown && y > 110 && maxScroll > 260) {
+      activeHdr.classList.add('is-collapsed');
+      collapseLockUntil = now + 320;
+    } else if (collapsed && (y <= 14 || (scrollingUp && y < 24))) {
+      activeHdr.classList.remove('is-collapsed');
+      collapseLockUntil = now + 320;
+    }
+
+    lastScrollY = y;
+  }
+
+  function updateCollapsibleHeaders() {
+    if (scrollRafPending) return;
+    scrollRafPending = true;
+    requestAnimationFrame(applyCollapsibleHeaderState);
   }
 
   // --------------------------------------------------------------------------
@@ -467,8 +497,8 @@
       btn.setAttribute('aria-selected', btn.getAttribute('data-page-target') === pageId ? 'true' : 'false');
     });
     if (scrollToTop) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      updateCollapsibleHeaders();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      resetCollapsibleHeaders();
     }
   }
 
@@ -692,6 +722,65 @@
     saveChecks();
     renderChecklist();
     showToast('已清除全部檢核項目與時間戳記');
+  }
+
+  function resetChecklistSection(sectionKey) {
+    const ids =
+      sectionKey === 'anaphylaxis'
+        ? [
+            ...CHECKLIST_SECTIONS.anaphylaxisCore.map((i) => i.id),
+            ...ANAPHY_SHOCK_IDS,
+            ...ANAPHY_RESP_IDS
+          ]
+        : [
+            ...CHECKLIST_SECTIONS.intubationResp.map((i) => i.id),
+            CHECKLIST_SECTIONS.intubationMust.id
+          ];
+
+    const hitCount = ids.filter((id) => Boolean(state.checks[id])).length;
+    const label = sectionKey === 'anaphylaxis' ? '一、致命性過敏性休克' : '二、呼吸衰竭需活人插管個案';
+    if (hitCount === 0) {
+      showToast(`「${label}」目前沒有已勾選項目`);
+      return;
+    }
+    ids.forEach((id) => { delete state.checks[id]; });
+    saveChecks();
+    renderChecklist();
+    showToast(`已重置「${label}」共 ${hitCount} 項勾選`);
+  }
+
+  function resetAllSelections() {
+    if (!window.confirm('確定要重置全部選擇嗎？\n（將清除 CHECK LIST 全部勾選、已約定接駁點、篩選條件並重設呼號為「巴陵 95」，不影響本機授權）')) {
+      return;
+    }
+    state.checks = Object.create(null);
+    saveChecks();
+
+    state.selectedLocationId = null;
+    try { localStorage.removeItem(STORAGE_KEY_LOC); } catch (_) {}
+
+    state.stationFilter = 'all';
+    state.alsFirstOnly = false;
+    document.querySelectorAll('[data-filter]').forEach((p) => {
+      p.classList.toggle('active', p.getAttribute('data-filter') === 'all');
+    });
+    const alsBtn = document.getElementById('btn-als-first');
+    if (alsBtn) {
+      alsBtn.classList.remove('active');
+      alsBtn.textContent = 'ALS車先到';
+    }
+
+    setCallsign(DEFAULT_CALLSIGN, true);
+    renderChecklist();
+    renderLocations();
+    renderStep3SelectedLocation();
+
+    // Reset horizontal carousels back to first slide
+    ['indications', 'outcomes'].forEach((name) => {
+      document.querySelector(`[data-carousel-nav="${name}"] [data-slide-to="0"]`)?.click();
+    });
+
+    showToast('已重置全部選擇（不影響本機授權）');
   }
 
   // --------------------------------------------------------------------------
@@ -1642,17 +1731,23 @@
       setCallsign(e.target.value, true);
     });
 
-    // Req #1 & #8: Tap collapsed header to expand smoothly back to top
-    [document.getElementById('header-workflow'), document.getElementById('header-checklist')].forEach((hdr) => {
+    // Tap collapsed header to expand smoothly without flicker
+    [
+      document.getElementById('header-workflow'),
+      document.getElementById('header-checklist'),
+      document.getElementById('header-locations')
+    ].forEach((hdr) => {
       hdr?.addEventListener('click', (e) => {
         if (hdr.classList.contains('is-collapsed') && !e.target.closest('button, input, a')) {
           hdr.classList.remove('is-collapsed');
+          collapseLockUntil = performance.now() + 350;
         }
       });
     });
 
     window.addEventListener('scroll', updateCollapsibleHeaders, { passive: true });
 
+    document.getElementById('btn-reset-all')?.addEventListener('click', resetAllSelections);
     document.getElementById('btn-theme')?.addEventListener('click', toggleTheme);
     document.getElementById('btn-install-pwa')?.addEventListener('click', handleInstallClick);
 
@@ -1667,6 +1762,8 @@
     });
 
     document.getElementById('btn-clear-checks')?.addEventListener('click', clearAllChecks);
+    document.getElementById('btn-reset-anaphylaxis')?.addEventListener('click', () => resetChecklistSection('anaphylaxis'));
+    document.getElementById('btn-reset-intubation')?.addEventListener('click', () => resetChecklistSection('intubation'));
     document.getElementById('btn-share-line')?.addEventListener('click', openLineShareModal);
     document.getElementById('btn-share-line-top')?.addEventListener('click', openLineShareModal);
 

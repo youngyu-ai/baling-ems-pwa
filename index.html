@@ -78,6 +78,10 @@
                 <span class="ch-version-tag">V3</span>
               </div>
               <div class="ch-actions">
+                <button type="button" id="btn-reset-all" class="top-util-btn top-util-danger" aria-label="重置全部選擇">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                  <span>重置</span>
+                </button>
                 <button type="button" id="btn-theme" class="top-util-btn" aria-label="切換夜間或日間模式">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
                   <span id="theme-label">夜間模式</span>
@@ -351,10 +355,16 @@
           <!-- Section 1: 致命性過敏性休克 -->
           <div id="section-anaphylaxis" class="glass-card ck-section">
             <div class="ck-section-header">
-              <h3 class="ck-section-title">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--accent-crimson)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                <span>一、致命性過敏性休克 CHECK LIST</span>
-              </h3>
+              <div class="ck-section-title-group">
+                <h3 class="ck-section-title">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--accent-crimson)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                  <span>一、致命性過敏性休克 CHECK LIST</span>
+                </h3>
+                <button type="button" id="btn-reset-anaphylaxis" class="ck-section-reset-btn" aria-label="重置致命性過敏性休克已勾選項目">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                  <span>重置此大項</span>
+                </button>
+              </div>
               <span class="tag-pill tag-crimson">致命性過敏反應</span>
             </div>
             <p class="step-lead">致命性過敏反應包含下列臨床表現（請逐項點擊勾選確認）：</p>
@@ -370,10 +380,16 @@
           <!-- Section 2: 呼吸衰竭需活人插管個案 -->
           <div id="section-intubation" class="glass-card ck-section">
             <div class="ck-section-header">
-              <h3 class="ck-section-title">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9"/><path d="M8 10c-2.5 0-4.5 2-4.5 5 0 2.5 1.8 4.5 4.2 4.5 1.6 0 2.8-.9 3.3-2.2"/><path d="M16 10c2.5 0 4.5 2 4.5 5 0 2.5-1.8 4.5-4.2 4.5-1.6 0-2.8-.9-3.3-2.2"/></svg>
-                <span>二、呼吸衰竭需活人插管個案 CHECK LIST</span>
-              </h3>
+              <div class="ck-section-title-group">
+                <h3 class="ck-section-title">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9"/><path d="M8 10c-2.5 0-4.5 2-4.5 5 0 2.5 1.8 4.5 4.2 4.5 1.6 0 2.8-.9 3.3-2.2"/><path d="M16 10c2.5 0 4.5 2 4.5 5 0 2.5-1.8 4.5-4.2 4.5-1.6 0-2.8-.9-3.3-2.2"/></svg>
+                  <span>二、呼吸衰竭需活人插管個案 CHECK LIST</span>
+                </h3>
+                <button type="button" id="btn-reset-intubation" class="ck-section-reset-btn" aria-label="重置呼吸衰竭需活人插管已勾選項目">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                  <span>重置此大項</span>
+                </button>
+              </div>
               <span class="tag-pill tag-cyan">須同時符合兩項條件</span>
             </div>
 
