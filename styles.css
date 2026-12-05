@@ -83,60 +83,104 @@
   --dur-fast: 150ms;
 }
 
+/* 方案 B｜OLED 純黑護眼 (Pure OLED Obsidian — Zero AI Blue Glow) */
 [data-theme="dark"] {
-  --bg-base: #0a1420;
-  --wallpaper-a: rgba(14, 165, 233, 0.22);
-  --wallpaper-b: rgba(8, 145, 178, 0.18);
-  --wallpaper-c: rgba(16, 185, 129, 0.14);
-  --wallpaper-d: rgba(30, 58, 95, 0.45);
+  color-scheme: dark;
+  --bg-base: #000000;
+  --wallpaper-a: transparent;
+  --wallpaper-b: transparent;
+  --wallpaper-c: transparent;
+  --wallpaper-d: transparent;
 
-  --glass-window: rgba(18, 28, 43, 0.76);
-  --glass-toolbar: rgba(15, 24, 38, 0.88);
-  --glass-card: rgba(24, 38, 56, 0.70);
-  --glass-card-hover: rgba(32, 49, 71, 0.86);
-  --glass-sub: rgba(15, 23, 36, 0.62);
-  --glass-pill: rgba(255, 255, 255, 0.08);
-  --glass-pill-active: rgba(255, 255, 255, 0.18);
-  --glass-modal: rgba(18, 29, 44, 0.94);
-  --scrim: rgba(2, 6, 23, 0.64);
+  --glass-window: #000000;
+  --glass-toolbar: rgba(14, 14, 16, 0.95);
+  --glass-card: #111113;
+  --glass-card-hover: #1a1a1e;
+  --glass-sub: #09090b;
+  --glass-pill: #18181b;
+  --glass-pill-active: #27272a;
+  --glass-modal: #111113;
+  --scrim: rgba(0, 0, 0, 0.78);
 
-  --border-glass: rgba(255, 255, 255, 0.16);
-  --border-subtle: rgba(255, 255, 255, 0.11);
-  --border-strong: rgba(255, 255, 255, 0.22);
-  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --border-glass: #27272a;
+  --border-subtle: #232327;
+  --border-strong: #3f3f46;
+  --specular-top: none;
 
-  --ink-primary: #f1f5f9;
-  --ink-secondary: #cbd5e1;
-  --ink-muted: #94a3b8;
+  --ink-primary: #e4e4e7;
+  --ink-secondary: #b4b4bc;
+  --ink-muted: #82828c;
 
-  --accent-cyan: #38bdf8;
-  --accent-cyan-vivid: #22d3ee;
-  --accent-cyan-soft: rgba(56, 189, 248, 0.16);
-  --accent-cyan-border: rgba(56, 189, 248, 0.36);
+  --accent-cyan: #60a5fa;
+  --accent-cyan-vivid: #2563eb;
+  --accent-cyan-soft: rgba(37, 99, 235, 0.18);
+  --accent-cyan-border: rgba(96, 165, 250, 0.34);
 
   --accent-emerald: #34d399;
-  --accent-emerald-vivid: #10b981;
-  --accent-emerald-soft: rgba(52, 211, 153, 0.15);
-  --accent-emerald-border: rgba(52, 211, 153, 0.36);
+  --accent-emerald-vivid: #059669;
+  --accent-emerald-soft: rgba(16, 185, 129, 0.14);
+  --accent-emerald-border: rgba(52, 211, 153, 0.32);
 
   --accent-crimson: #f87171;
-  --accent-crimson-vivid: #ef4444;
-  --accent-crimson-soft: rgba(248, 113, 113, 0.16);
-  --accent-crimson-border: rgba(248, 113, 113, 0.38);
+  --accent-crimson-vivid: #dc2626;
+  --accent-crimson-soft: rgba(220, 38, 38, 0.15);
+  --accent-crimson-border: rgba(248, 113, 113, 0.34);
 
   --accent-amber: #fbbf24;
-  --accent-amber-soft: rgba(251, 191, 36, 0.16);
-  --accent-amber-border: rgba(251, 191, 36, 0.36);
+  --accent-amber-soft: rgba(217, 119, 6, 0.16);
+  --accent-amber-border: rgba(251, 191, 36, 0.34);
 
   --accent-indigo: #a5b4fc;
-  --accent-indigo-soft: rgba(129, 140, 248, 0.16);
-  --accent-indigo-border: rgba(129, 140, 248, 0.36);
+  --accent-indigo-soft: rgba(99, 102, 241, 0.16);
+  --accent-indigo-border: rgba(165, 180, 252, 0.34);
 
-  --shadow-window: 0 28px 68px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  --shadow-card: 0 10px 26px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.11);
-  --shadow-card-hover: 0 16px 36px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  --shadow-dock: 0 20px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  --shadow-thumb: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shadow-window: none;
+  --shadow-card: none;
+  --shadow-card-hover: none;
+  --shadow-dock: 0 8px 28px rgba(0, 0, 0, 0.90);
+  --shadow-thumb: none;
+}
+
+[data-theme="dark"] .step-badge {
+  background: #27272a;
+  color: #e4e4e7;
+  border: 1px solid #3f3f46;
+  box-shadow: none;
+}
+[data-theme="dark"] .carousel-pill.active,
+[data-theme="dark"] .filter-pill.active,
+[data-theme="dark"] .btn-primary,
+[data-theme="dark"] .btn-origin.active-origin {
+  background: #2563eb;
+  border-color: transparent;
+  color: #f4f4f5;
+  box-shadow: none;
+}
+[data-theme="dark"] .filter-pill.als-pill.active {
+  background: #4f46e5;
+  border-color: transparent;
+  color: #f4f4f5;
+  box-shadow: none;
+}
+[data-theme="dark"] .btn-line {
+  background: #059669;
+  color: #f4f4f5;
+  box-shadow: none;
+}
+[data-theme="dark"] .mobile-dock {
+  background: #111113;
+  border-color: #27272a;
+}
+[data-theme="dark"] .carousel-arrow {
+  background: #18181b;
+  border-color: #3f3f46;
+  color: #e4e4e7;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.75);
+}
+[data-theme="dark"] .mac-toast {
+  background: #27272a;
+  color: #f4f4f5;
+  border: 1px solid #3f3f46;
 }
 
 /* ==========================================================================
@@ -225,7 +269,8 @@ button, select { cursor: pointer; }
 }
 
 [data-theme="dark"] .collapsible-header {
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.18), var(--glass-toolbar));
+  background: rgba(14, 14, 16, 0.96);
+  border-color: #27272a;
 }
 
 .collapsible-header.is-collapsed {
@@ -424,7 +469,8 @@ button, select { cursor: pointer; }
 }
 
 [data-theme="dark"] .page-hero {
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(24, 38, 56, 0.74));
+  background: #111113;
+  border-color: #27272a;
 }
 
 .hero-title { margin: 0; font-size: clamp(19px, 3vw, 23px); font-weight: 800; letter-spacing: -0.02em; }
@@ -1091,8 +1137,80 @@ button, select { cursor: pointer; }
 }
 
 [data-theme="dark"] .support-select {
-  background-color: rgba(255, 255, 255, 0.14);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a5b4fc' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-color: #1c1814;
+  border-color: rgba(242, 222, 194, 0.16);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23efa84e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+}
+
+/* --------------------------------------------------------------------------
+   夜間駕駛護眼模式（方案 B OLED 純黑 × 方案 C 琥珀低藍光，保護夜間瞳孔暗適應）
+   僅套用於第 3 頁接駁地點與即時導航 (#page-locations)
+   -------------------------------------------------------------------------- */
+[data-theme="dark"] #page-locations {
+  --glass-card: #120f0c;
+  --glass-card-hover: #1b1612;
+  --glass-sub: #090705;
+  --glass-pill: #191511;
+  --glass-pill-active: #27211b;
+  --border-glass: rgba(242, 222, 194, 0.14);
+  --border-subtle: rgba(242, 222, 194, 0.11);
+  --border-strong: rgba(242, 222, 194, 0.24);
+  --ink-primary: #f2ebe0;
+  --ink-secondary: #cfc4b4;
+  --ink-muted: #9b8f80;
+  --accent-cyan: #efa84e;
+  --accent-cyan-vivid: #c97a1e;
+  --accent-cyan-soft: rgba(217, 138, 43, 0.16);
+  --accent-cyan-border: rgba(239, 168, 78, 0.36);
+  --accent-emerald: #6dc08d;
+  --accent-emerald-vivid: #3d8b5c;
+  --accent-emerald-soft: rgba(78, 159, 110, 0.15);
+  --accent-emerald-border: rgba(109, 192, 141, 0.34);
+  --accent-indigo: #e8b060;
+  --accent-indigo-soft: rgba(201, 122, 30, 0.16);
+  --accent-indigo-border: rgba(232, 176, 96, 0.36);
+}
+
+[data-theme="dark"] #page-locations .page-hero {
+  background: #120f0c;
+  border-color: rgba(242, 222, 194, 0.14);
+}
+[data-theme="dark"] #page-locations .btn-origin.active-origin,
+[data-theme="dark"] #page-locations .filter-pill.active {
+  background: #c97a1e;
+  border-color: transparent;
+  color: #fff8ee;
+  box-shadow: none;
+}
+[data-theme="dark"] #page-locations .filter-pill.als-pill.active {
+  background: #a86416;
+  border-color: transparent;
+  color: #fff8ee;
+  box-shadow: none;
+}
+[data-theme="dark"] #page-locations .station-dot.fuxing { background: #c97a1e; }
+[data-theme="dark"] #page-locations .station-dot.baling { background: #4e9f6e; }
+[data-theme="dark"] #page-locations .station-dot.indigo { background: #e8b060; }
+[data-theme="dark"] #page-locations .loc-card[data-station="fuxing"] .loc-num {
+  background: #9e5c14;
+  color: #fff5e6;
+}
+[data-theme="dark"] #page-locations .loc-card[data-station="baling"] .loc-num {
+  background: #2f6f4a;
+  color: #eef9f2;
+}
+[data-theme="dark"] #page-locations .loc-card.sweet-spot {
+  border-color: rgba(109, 192, 141, 0.42);
+  box-shadow: none;
+}
+[data-theme="dark"]:has(#page-locations.active) .mobile-dock {
+  background: #120f0c;
+  border-color: rgba(242, 222, 194, 0.14);
+}
+[data-theme="dark"]:has(#page-locations.active) .dock-btn[aria-selected="true"] {
+  color: #efa84e;
+  background: #1f1913;
+  border-color: rgba(239, 168, 78, 0.28);
 }
 
 .station-hint { font-size: 12px; color: var(--ink-muted); }

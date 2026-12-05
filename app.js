@@ -355,6 +355,8 @@
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     const lbl = document.getElementById('theme-label');
     if (lbl) lbl.textContent = isDark ? '日間模式' : '夜間模式';
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', isDark ? '#000000' : '#e8f3fb');
   }
 
   // --------------------------------------------------------------------------
