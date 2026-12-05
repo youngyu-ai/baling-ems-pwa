@@ -112,6 +112,8 @@
     bade:     { key: 'bade',     name: '八德分隊', lat: 24.939363, lng: 121.296308 }
   });
 
+  const VALID_LOCATION_IDS = Object.freeze(new Set(SHUTTLE_LOCATIONS.map((l) => l.id)));
+
   // --------------------------------------------------------------------------
   // 3. Application State
   // --------------------------------------------------------------------------
@@ -119,6 +121,7 @@
   const STORAGE_KEY_UNIT = 'baling_ems_v3_unit';
   const STORAGE_KEY_THEME = 'baling_ems_v3_theme';
   const STORAGE_KEY_SUPPORT = 'baling_ems_v3_support_unit';
+  const STORAGE_KEY_LOC = 'baling_ems_v3_selected_loc';
 
   const state = {
     activePage: 'page-workflow',
@@ -145,6 +148,7 @@
     supportInFlight: Object.create(null),
     stationFilter: 'all',
     alsFirstOnly: false, // Req #11: ALS車先到 mode
+    selectedLocationId: null, // Synced into Step 3 「約定接駁點」
     deferredInstallPrompt: null,
     lastShareBlob: null,
     lastShareFilename: '',
@@ -306,6 +310,11 @@
     } catch (_) {}
 
     try {
+      const savedLoc = localStorage.getItem(STORAGE_KEY_LOC);
+      if (savedLoc && VALID_LOCATION_IDS.has(savedLoc)) state.selectedLocationId = savedLoc;
+    } catch (_) {}
+
+    try {
       const savedTheme = localStorage.getItem(STORAGE_KEY_THEME);
       if (savedTheme === 'dark' || savedTheme === 'light') {
         document.documentElement.setAttribute('data-theme', savedTheme);
@@ -333,6 +342,7 @@
 
     const step2Call = document.getElementById('step2-callsign');
     if (step2Call) step2Call.textContent = state.unitCallsign;
+    renderStep3SelectedLocation();
   }
 
   function setCallsign(raw, persist = true) {
@@ -1270,27 +1280,133 @@
   }
 
   // --------------------------------------------------------------------------
-  // 13. Page 3 — Location Cards + Req #11「ALS車先到 (10-20分鐘優先建議)」
+  // 13. Page 3 — Location Cards + ALS車先到 + Step 3 約定接駁點同步
   // --------------------------------------------------------------------------
+  function getRoundedMinutes(durationS) {
+    if (typeof durationS !== 'number' || !Number.isFinite(durationS) || durationS < 0) return null;
+    return Math.max(1, Math.round(durationS / 60));
+  }
+
+  function setSelectedLocation(locId, keepSelectedOnly = false) {
+    if (locId === null) {
+      state.selectedLocationId = null;
+      try { localStorage.removeItem(STORAGE_KEY_LOC); } catch (_) {}
+      renderLocations();
+      renderStep3SelectedLocation();
+      showToast('已清除約定接駁點');
+      return;
+    }
+    if (!VALID_LOCATION_IDS.has(locId)) return;
+    if (!keepSelectedOnly && state.selectedLocationId === locId) {
+      state.selectedLocationId = null;
+      try { localStorage.removeItem(STORAGE_KEY_LOC); } catch (_) {}
+      renderLocations();
+      renderStep3SelectedLocation();
+      showToast('已取消約定接駁點');
+      return;
+    }
+    state.selectedLocationId = locId;
+    try { localStorage.setItem(STORAGE_KEY_LOC, locId); } catch (_) {}
+    const loc = SHUTTLE_LOCATIONS.find((l) => l.id === locId);
+    renderLocations();
+    renderStep3SelectedLocation();
+    if (!keepSelectedOnly && loc) {
+      showToast(`已約定接駁點：${loc.name}（已同步至第 1 頁三方通話）`);
+    }
+  }
+
+  function renderStep3SelectedLocation() {
+    const box = document.getElementById('step3-selected-loc');
+    if (!box) return;
+
+    const loc = state.selectedLocationId
+      ? SHUTTLE_LOCATIONS.find((l) => l.id === state.selectedLocationId)
+      : null;
+
+    if (!loc) {
+      box.className = 'selected-loc-empty';
+      const frag = document.createDocumentFragment();
+      frag.appendChild(el('span', null, '尚未選擇接駁點（前往第 3 頁點選「設為約定點」或點擊導航即自動同步）'));
+      const pickBtn = el('button', 'btn btn-sm selected-loc-pick-btn', '前往選擇接駁點 →');
+      pickBtn.type = 'button';
+      pickBtn.addEventListener('click', () => switchPage('page-locations'));
+      frag.appendChild(pickBtn);
+      box.replaceChildren(frag);
+      return;
+    }
+
+    const myRoute = state.routes[loc.id];
+    const supUnit = SUPPORT_UNITS[state.supportUnit];
+    const supRoute = state.supportRoutesCache[state.supportUnit]?.routes?.[loc.id];
+    const myMins = myRoute ? getRoundedMinutes(myRoute.durationS) : null;
+    const supMins = supRoute ? getRoundedMinutes(supRoute.durationS) : null;
+    const leadMin = myMins != null && supMins != null ? myMins - supMins : null;
+
+    box.className = 'selected-loc-box';
+    const frag = document.createDocumentFragment();
+
+    const head = el('div', 'selected-loc-head');
+    head.appendChild(el('span', 'tag-pill tag-emerald', '✓ 已約定接駁點'));
+    head.appendChild(el('span', 'selected-loc-station tabular', `${loc.stationName} ${loc.num}`));
+    frag.appendChild(head);
+
+    frag.appendChild(el('div', 'selected-loc-name', loc.name));
+    frag.appendChild(el('div', 'selected-loc-sub', loc.sub));
+
+    const meta = el('div', 'selected-loc-meta tabular');
+    const myLine = myRoute
+      ? `我車（${state.unitCallsign}）：${formatDuration(myRoute.durationS)}・${formatDistance(myRoute.distanceM)}`
+      : `我車（${state.unitCallsign}）：待定位`;
+    meta.appendChild(el('div', 'selected-loc-eta-line', myLine));
+
+    let supLine = `支援（${supUnit.name}）：${supRoute ? `${formatDuration(supRoute.durationS)}・${formatDistance(supRoute.distanceM)}` : '計算中...'}`;
+    if (leadMin != null && leadMin > 0) supLine += `（ALS 先到 ${leadMin} 分）`;
+    else if (leadMin === 0) supLine += '（ALS 同步抵達）';
+    meta.appendChild(el('div', 'selected-loc-eta-line sup', supLine));
+    frag.appendChild(meta);
+
+    const actions = el('div', 'selected-loc-actions');
+    const navLink = el('a', 'btn btn-primary btn-sm', '開啟導航');
+    navLink.href = buildGoogleMapsNavUrl(loc);
+    navLink.target = '_blank';
+    navLink.rel = 'noopener noreferrer';
+
+    const changeBtn = el('button', 'btn btn-sm', '更換');
+    changeBtn.type = 'button';
+    changeBtn.addEventListener('click', () => switchPage('page-locations'));
+
+    const clearBtn = el('button', 'btn btn-danger btn-sm', '清除');
+    clearBtn.type = 'button';
+    clearBtn.addEventListener('click', () => setSelectedLocation(null));
+
+    actions.append(navLink, changeBtn, clearBtn);
+    frag.appendChild(actions);
+
+    box.replaceChildren(frag);
+  }
+
   function buildLocationCard(loc) {
     const myRoute = state.routes[loc.id];
     const supUnit = SUPPORT_UNITS[state.supportUnit];
     const supRoute = state.supportRoutesCache[state.supportUnit]?.routes?.[loc.id];
+    const isSelected = state.selectedLocationId === loc.id;
 
-    // Calculate ALS lead time (positive = ALS arrives earlier than us)
-    let leadMin = null;
-    let isSweetSpot = false;
-    if (myRoute && supRoute) {
-      leadMin = Math.round((myRoute.durationS - supRoute.durationS) / 60);
-      isSweetSpot = leadMin >= 10 && leadMin <= 20;
-    }
+    // Calculate ALS lead time from displayed rounded integer minutes so on-screen arithmetic is 100% consistent
+    const myMins = myRoute ? getRoundedMinutes(myRoute.durationS) : null;
+    const supMins = supRoute ? getRoundedMinutes(supRoute.durationS) : null;
+    const leadMin = myMins != null && supMins != null ? myMins - supMins : null;
+    const isSweetSpot = leadMin != null && leadMin >= 10 && leadMin <= 20;
 
-    const a = el('a', `loc-card${isSweetSpot ? ' sweet-spot' : ''}`);
+    const a = el('a', `loc-card${isSweetSpot ? ' sweet-spot' : ''}${isSelected ? ' is-selected' : ''}`);
     a.href = buildGoogleMapsNavUrl(loc);
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.dataset.station = loc.station;
+    a.dataset.locId = loc.id;
     a.setAttribute('aria-label', `開啟 Google Maps 導航至 ${loc.stationName} ${loc.num} ${loc.name}`);
+    a.addEventListener('click', () => {
+      setSelectedLocation(loc.id, true);
+    });
 
     const top = el('div', 'loc-top');
     const idWrap = el('div', 'loc-id-wrap');
@@ -1299,6 +1415,17 @@
     titleBox.appendChild(el('h4', 'loc-title', loc.name));
     titleBox.appendChild(el('p', 'loc-sub', loc.sub));
     idWrap.appendChild(titleBox);
+
+    const topActions = el('div', 'loc-top-actions');
+    const selectBtn = el('button', `loc-select-btn${isSelected ? ' selected' : ''}`, isSelected ? '✓ 已約定' : '設為約定點');
+    selectBtn.type = 'button';
+    selectBtn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+    selectBtn.setAttribute('aria-label', isSelected ? `取消約定 ${loc.name}` : `將 ${loc.name} 設為約定接駁點`);
+    selectBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setSelectedLocation(loc.id, false);
+    });
 
     const qrBtn = el('button', 'loc-qr-btn');
     qrBtn.type = 'button';
@@ -1310,7 +1437,8 @@
       e.stopPropagation();
       openQrModal(loc);
     });
-    top.append(idWrap, qrBtn);
+    topActions.append(selectBtn, qrBtn);
+    top.append(idWrap, topActions);
 
     const myOriginLabel =
       state.originMode === 'gps'
@@ -1396,7 +1524,8 @@
           .filter((l) => {
             const mr = state.routes[l.id];
             const sr = supRoutes?.[l.id];
-            return Boolean(mr && sr && sr.durationS <= mr.durationS);
+            if (!mr || !sr) return false;
+            return getRoundedMinutes(sr.durationS) <= getRoundedMinutes(mr.durationS);
           })
           .sort((a, b) => (supRoutes[a.id]?.durationS ?? Infinity) - (supRoutes[b.id]?.durationS ?? Infinity));
 
@@ -1406,6 +1535,7 @@
           : `目前所選條件下沒有「${SUPPORT_UNITS[state.supportUnit].name}」先抵達的接駁點，建議改選「全部地點」或更換其他支援分隊。`;
         fillGrid('grid-als-first', filtered, emptyMsg);
       }
+      renderStep3SelectedLocation();
       return;
     }
 
@@ -1421,6 +1551,7 @@
       balingGroup.hidden = !showBaling;
       fillGrid('grid-baling', SHUTTLE_LOCATIONS.filter((l) => l.station === 'baling'));
     }
+    renderStep3SelectedLocation();
   }
 
   function openQrModal(loc) {
