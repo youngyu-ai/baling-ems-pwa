@@ -370,15 +370,20 @@
   }
 
   // --------------------------------------------------------------------------
-  // 6. Scroll-Up Collapsible Headers (Req #1 & Req #8)
+  // 6. Scroll-Up Collapsible Headers (Page 1, Page 2 & Page 3)
   // --------------------------------------------------------------------------
   function updateCollapsibleHeaders() {
     const y = window.scrollY;
-    const headers = [document.getElementById('header-workflow'), document.getElementById('header-checklist')];
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const headers = [
+      document.getElementById('header-workflow'),
+      document.getElementById('header-checklist'),
+      document.getElementById('header-locations')
+    ];
     headers.forEach((h) => {
       if (!h) return;
       const collapsed = h.classList.contains('is-collapsed');
-      if (!collapsed && y > 68) {
+      if (!collapsed && y > 68 && maxScroll > 140) {
         h.classList.add('is-collapsed');
       } else if (collapsed && y < 20) {
         h.classList.remove('is-collapsed');
@@ -549,10 +554,12 @@
       const now = new Date();
       setItemCheckedState(item.id, input.checked, now);
 
-      // Req #2: Checking any respiratory failure sub-item auto-checks parent 呼吸衰竭 (ana_c6)
+      // Req #2 + Bug #2 fix: Bi-directional sync between respiratory failure sub-items & parent ana_c6
       if (ANAPHY_RESP_IDS.includes(item.id)) {
         const anyRespChecked = ANAPHY_RESP_IDS.some((id) => Boolean(state.checks[id]));
         setItemCheckedState('ana_c6', anyRespChecked, now);
+      } else if (item.id === 'ana_c6' && !input.checked) {
+        ANAPHY_RESP_IDS.forEach((id) => setItemCheckedState(id, false, now));
       }
 
       // Req #3: Checking any shock sign sub-item (體溫濕冷 / 膚色蒼白發紺) auto-checks parent shock item (ana_c5)
@@ -726,9 +733,9 @@
     const scratch = document.createElement('canvas');
     const mctx = scratch.getContext('2d');
 
-    const measureRow = (item) => {
+    const measureRow = (item, rowWidth = CARD_W - 48) => {
       const rec = state.checks[item.id];
-      const textMaxW = CARD_W - 84;
+      const textMaxW = rowWidth - 84;
       mctx.font = `${rec ? '700' : '500'} 25px ${FONT_SANS}`;
       const baseLines = wrapChineseText(mctx, item.plain, textMaxW);
       let totalLines = baseLines.length;
@@ -743,14 +750,14 @@
 
     const s1CoreOrdered = [];
     CHECKLIST_SECTIONS.anaphylaxisCore.forEach((item) => {
-      s1CoreOrdered.push(measureRow(item));
+      s1CoreOrdered.push(measureRow(item, CARD_W - 48));
       if (item.id === 'ana_c5') {
-        CHECKLIST_SECTIONS.anaphylaxisShockSigns.forEach((sh) => s1CoreOrdered.push(measureRow(sh)));
+        CHECKLIST_SECTIONS.anaphylaxisShockSigns.forEach((sh) => s1CoreOrdered.push(measureRow(sh, CARD_W - 76)));
       }
     });
-    const s1Resp = CHECKLIST_SECTIONS.anaphylaxisResp.map(measureRow);
-    const s2Resp = CHECKLIST_SECTIONS.intubationResp.map(measureRow);
-    const s2Must = measureRow(CHECKLIST_SECTIONS.intubationMust);
+    const s1Resp = CHECKLIST_SECTIONS.anaphylaxisResp.map((i) => measureRow(i, CARD_W - 48));
+    const s2Resp = CHECKLIST_SECTIONS.intubationResp.map((i) => measureRow(i, CARD_W - 48));
+    const s2Must = measureRow(CHECKLIST_SECTIONS.intubationMust, CARD_W - 48);
     const sumH = (arr) => arr.reduce((acc, r) => acc + r.h + 10, 0);
 
     const headerH = 224;
@@ -1014,8 +1021,11 @@
     shareExportSeq += 1;
     const seq = shareExportSeq;
     const canvas = renderChecklistToCanvas();
-    const filename = `baling_ems_checklist_${formatFileStamp()}.png`;
+    const filename = `als_shuttle_checklist_${formatFileStamp()}.png`;
     const dataUrl = canvas.toDataURL('image/png');
+    state.lastShareFilename = filename;
+    state.lastShareDataUrl = dataUrl;
+    state.lastShareBlob = null;
 
     const previewImg = document.getElementById('share-preview-img');
     if (previewImg) previewImg.src = dataUrl;
@@ -1028,8 +1038,6 @@
 
     if (seq !== shareExportSeq) return;
     state.lastShareBlob = blob;
-    state.lastShareFilename = filename;
-    state.lastShareDataUrl = dataUrl;
   }
 
   function downloadShareImage() {
@@ -1194,6 +1202,7 @@
   function updateGpsUi() {
     const bannerTitle = document.getElementById('gps-banner-title');
     const bannerSub = document.getElementById('gps-banner-sub');
+    const collapsedPill = document.getElementById('collapsed-origin-pill');
     const g = state.gps;
     updateOriginButtonsUi();
 
@@ -1201,15 +1210,19 @@
       const acc = typeof g.accuracy === 'number' && Number.isFinite(g.accuracy) ? `±${Math.round(g.accuracy)}m` : '高精準';
       if (bannerTitle) bannerTitle.textContent = `目前位置（GPS 已定位，精準度 ${acc}）`;
       if (bannerSub) bannerSub.textContent = `座標 ${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} ｜ ${state.routeSource === 'osrm' ? '即時道路導航估算' : '山區離線距離估算'} ｜ 更新 ${g.updatedAt}`;
+      if (collapsedPill) collapsedPill.textContent = 'GPS 已定位';
     } else if (g.status === 'searching') {
       if (bannerTitle) bannerTitle.textContent = '正在取得目前位置 GPS 定位...';
       if (bannerSub) bannerSub.textContent = '請允許瀏覽器定位權限，即可自動計算目前位置至各接駁點車程。';
+      if (collapsedPill) collapsedPill.textContent = '定位中';
     } else if (g.status === 'simulated' && isValidCoord(g.lat, g.lng)) {
       if (bannerTitle) bannerTitle.textContent = `使用參考起點：${g.label}`;
       if (bannerSub) bannerSub.textContent = `座標 ${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} ｜ ${state.routeSource === 'osrm' ? '即時道路導航估算' : '山區離線距離估算'}（點按「目前位置」可切回即時 GPS）`;
+      if (collapsedPill) collapsedPill.textContent = hasOwn(REFERENCE_ORIGINS, state.originMode) ? REFERENCE_ORIGINS[state.originMode].shortName : '參考起點';
     } else {
       if (bannerTitle) bannerTitle.textContent = g.status === 'denied' ? '尚未授權 GPS 定位權限' : '暫時無法取得目前位置 GPS';
       if (bannerSub) bannerSub.textContent = '請確認裝置定位已開啟後點按「目前位置」，或先以巴陵／復興分隊試算。';
+      if (collapsedPill) collapsedPill.textContent = '待定位';
     }
   }
 
@@ -1265,6 +1278,11 @@
 
   function useReferenceOrigin(key) {
     if (!hasOwn(REFERENCE_ORIGINS, key)) return;
+    // Bug #3 fix: Stop background GPS watcher when switching to reference origin to save battery
+    if (state.gps.watchId != null && 'geolocation' in navigator) {
+      navigator.geolocation.clearWatch(state.gps.watchId);
+      state.gps.watchId = null;
+    }
     const ref = REFERENCE_ORIGINS[key];
     state.originMode = key;
     state.gps.status = 'simulated';
@@ -1639,6 +1657,7 @@
     document.getElementById('btn-install-pwa')?.addEventListener('click', handleInstallClick);
 
     document.getElementById('btn-use-current-gps')?.addEventListener('click', () => requestCurrentGPS(true));
+    document.getElementById('btn-gps-quick')?.addEventListener('click', () => requestCurrentGPS(true));
     document.getElementById('btn-sim-baling')?.addEventListener('click', () => useReferenceOrigin('baling'));
     document.getElementById('btn-sim-fuxing')?.addEventListener('click', () => useReferenceOrigin('fuxing'));
 

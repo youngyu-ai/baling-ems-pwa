@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://router.project-osrm.org; object-src 'none'; base-uri 'self'; form-action 'none';">
   <meta name="referrer" content="no-referrer">
-  <title>巴陵接駁救護 V3｜偏遠地區接駁救護 PWA</title>
+  <title>ALS接駁｜偏遠地區接駁救護 PWA</title>
   <meta name="description" content="偏遠地區接駁救護流程、適應症動態檢核表（含時間戳記與圖片分享）及即時 GPS 與支援單位接駁點距離導航。">
   <meta name="theme-color" content="#e8f3fb">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="巴陵接駁 V3">
+  <meta name="apple-mobile-web-app-title" content="ALS接駁">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
@@ -360,36 +360,50 @@
         </section>
 
         <!-- ===============================================================
-             PAGE 3: 接駁地點 (附圖9：取消最快抵達排序，改為 ALS車先到 10-20分鐘優先建議)
+             PAGE 3: 接駁地點 (統一整合可收合頂欄 + ALS車先到 10-20分鐘優先建議)
              =============================================================== -->
         <section id="page-locations" class="page-panel" role="tabpanel" aria-label="第 3 頁 接駁地點即時導航">
-          <div class="page-hero">
-            <div>
-              <h2 class="hero-title">接駁地點與即時車程</h2>
-              <p class="hero-desc">同時顯示「目前位置」與「支援單位」至各接駁點車程，點擊框框直接開啟 Google Maps 導航。</p>
+          <header id="header-locations" class="collapsible-header">
+            <div class="ch-top-row">
+              <div class="ch-title-wrap">
+                <h2 class="ch-title">接駁地點與即時車程</h2>
+                <span class="ch-collapsed-pill">
+                  <span id="collapsed-origin-pill" class="tag-pill tag-cyan">定位中</span>
+                </span>
+              </div>
+              <div class="ch-actions">
+                <button type="button" id="btn-gps-quick" class="top-util-btn ch-collapsed-only" aria-label="重新定位目前位置">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>
+                  <span>定位</span>
+                </button>
+              </div>
             </div>
-          </div>
 
-          <!-- Live GPS Telemetry Card -->
-          <div class="glass-card gps-banner">
-            <div class="gps-banner-info">
-              <div class="gps-icon-wrap" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>
-              </div>
-              <div>
-                <h3 id="gps-banner-title" class="gps-banner-title">正在自動請求 GPS 定位權限...</h3>
-                <p id="gps-banner-sub" class="gps-banner-sub tabular">授權定位後將自動計算 10 處接駁點的即時道路車程與距離。</p>
+            <div class="ch-body">
+              <div class="ch-body-inner">
+                <p class="ch-subline">同時顯示「目前位置」與「支援單位」至各接駁點車程，點擊框框直接開啟 Google Maps 導航。</p>
+                <div class="ch-gps-unified">
+                  <div class="gps-banner-info">
+                    <div class="gps-icon-wrap" aria-hidden="true">
+                      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>
+                    </div>
+                    <div>
+                      <h3 id="gps-banner-title" class="gps-banner-title">正在自動請求 GPS 定位權限...</h3>
+                      <p id="gps-banner-sub" class="gps-banner-sub tabular">授權定位後將自動計算 10 處接駁點的即時道路車程與距離。</p>
+                    </div>
+                  </div>
+                  <div id="gps-origin-actions" class="gps-banner-actions">
+                    <button type="button" id="btn-use-current-gps" class="btn btn-sm btn-origin active-origin">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>
+                      <span>目前位置</span>
+                    </button>
+                    <button type="button" id="btn-sim-baling" class="btn btn-sm btn-origin">改以巴陵分隊試算</button>
+                    <button type="button" id="btn-sim-fuxing" class="btn btn-sm btn-origin">改以復興分隊試算</button>
+                  </div>
+                </div>
               </div>
             </div>
-            <div id="gps-origin-actions" class="gps-banner-actions">
-              <button type="button" id="btn-use-current-gps" class="btn btn-sm btn-origin active-origin">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg>
-                <span>目前位置</span>
-              </button>
-              <button type="button" id="btn-sim-baling" class="btn btn-sm btn-origin">改以巴陵分隊試算</button>
-              <button type="button" id="btn-sim-fuxing" class="btn btn-sm btn-origin">改以復興分隊試算</button>
-            </div>
-          </div>
+          </header>
 
           <!-- Station Filter & ALS車先到 Button (附圖9) -->
           <div class="filter-bar">

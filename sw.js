@@ -3,8 +3,9 @@
    Strict origin/response allowlist, zero opaque/error cache poisoning
    ========================================================================== */
 
-const CACHE_NAME = 'baling-ems-pwa-v3.3.2';
+const CACHE_NAME = 'baling-ems-pwa-v3.4.0';
 const ALLOWED_FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
+const APP_SHELL_RE = /(?:\/|\/index\.html|\/styles\.css|\/app\.js|\/manifest\.webmanifest)$/;
 
 const CORE_ASSETS = [
   './',
@@ -74,11 +75,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin app shell & verified assets: stale-while-revalidate (basic + 200 only)
+  // Same-origin: Network-First for app shell (instant updates when online, full offline fallback)
+  // Cache-First for static icons and QR PNGs
   if (url.origin === self.location.origin) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        const networkFetch = fetch(request)
+    if (request.mode === 'navigate' || APP_SHELL_RE.test(url.pathname)) {
+      event.respondWith(
+        fetch(request)
           .then((response) => {
             if (response && response.status === 200 && response.type === 'basic') {
               const copy = response.clone();
@@ -86,9 +88,25 @@ self.addEventListener('fetch', (event) => {
             }
             return response;
           })
-          .catch(() => cached || caches.match('./index.html'));
-        return cached || networkFetch;
-      })
+          .catch(() => caches.match(request).then((c) => c || caches.match('./index.html')))
+      );
+      return;
+    }
+
+    event.respondWith(
+      caches.match(request).then(
+        (cached) =>
+          cached ||
+          fetch(request)
+            .then((response) => {
+              if (response && response.status === 200 && response.type === 'basic') {
+                const copy = response.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+              }
+              return response;
+            })
+            .catch(() => cached)
+      )
     );
     return;
   }

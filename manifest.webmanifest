@@ -1,6 +1,6 @@
 {
-  "name": "巴陵接駁救護 V3｜偏遠地區接駁救護作業系統",
-  "short_name": "巴陵接駁 V3",
+  "name": "ALS接駁｜巴陵偏遠地區接駁救護系統",
+  "short_name": "ALS接駁",
   "description": "偏遠地區接駁救護流程、適應症動態檢核表（含時間戳記與 LINE 圖片分享）及即時 GPS 接駁點距離導航。",
   "start_url": "./index.html",
   "scope": "./",
