@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://router.project-osrm.org; object-src 'none'; base-uri 'self'; form-action 'none';">
   <meta name="referrer" content="no-referrer">
   <title>巴陵接駁救護 V3｜偏遠地區接駁救護 PWA</title>
-  <meta name="description" content="偏遠地區接駁救護流程、適應症動態檢核表（含時間戳記與 LINE 圖片分享）及即時 GPS 與支援單位接駁點距離導航。">
+  <meta name="description" content="偏遠地區接駁救護流程、適應症動態檢核表（含時間戳記與圖片分享）及即時 GPS 與支援單位接駁點距離導航。">
   <meta name="theme-color" content="#e8f3fb">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -24,83 +24,101 @@
 
   <div class="mac-shell">
     <div class="mac-window" role="application" aria-label="巴陵接駁救護 V3">
-
-      <!-- =================================================================
-           Main Page Viewport (Top Toolbar Removed per UI Adjustment #5)
-           ================================================================= -->
       <main class="mac-content">
 
         <!-- ===============================================================
-             PAGE 1: 接駁救護流程
+             PAGE 1: 接駁救護流程 (附圖六簡化可收合 + #6頂部右側夜間模式/加入桌面)
              =============================================================== -->
         <section id="page-workflow" class="page-panel active" role="tabpanel" aria-label="第 1 頁 接駁救護流程">
-          <div class="page-hero">
-            <div>
-              <div class="hero-kicker">偏遠地區救護作業規範宣達 ｜ V3 PWA</div>
-              <h1 class="hero-title">接駁救護流程</h1>
-              <p class="hero-desc">TP 支援適應症確認 ｜ 119 通報 ｜ 三方協調 ｜ 接駁送醫</p>
+          <header id="header-workflow" class="collapsible-header">
+            <div class="ch-top-row">
+              <div class="ch-title-wrap">
+                <h1 class="ch-title">接駁救護流程</h1>
+                <span class="ch-version-tag">V3</span>
+              </div>
+              <div class="ch-actions">
+                <button type="button" id="btn-theme" class="top-util-btn" aria-label="切換夜間或日間模式">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                  <span id="theme-label">夜間模式</span>
+                </button>
+                <button type="button" id="btn-install-pwa" class="top-util-btn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                  <span>加入桌面</span>
+                </button>
+              </div>
             </div>
-            <div class="hero-actions">
-              <button type="button" class="btn btn-primary btn-sm" data-page-target="page-checklist">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                <span>開啟 CHECK LIST</span>
-              </button>
-              <button type="button" class="btn btn-sm" data-page-target="page-locations">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-                <span>即時接駁點導航</span>
-              </button>
+            <div class="ch-body">
+              <div class="ch-body-inner">
+                <p class="ch-subline">TP 支援適應症確認 ｜ 119 通報 ｜ 三方協調 ｜ 接駁送醫</p>
+              </div>
             </div>
-          </div>
+          </header>
 
           <div class="workflow-stack">
-            <!-- Step 1 -->
+            <!-- Step 1 (附件五：左右滑動框框 + 左右預覽提示) -->
             <article class="glass-card step-card" data-step="1">
               <div class="step-badge tabular" aria-hidden="true">1</div>
-              <div>
+              <div class="step-body">
                 <div class="step-header">
                   <h2 class="step-title">
-                    <svg class="step-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20"/></svg>
+                    <svg class="step-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20"/></svg>
                     <span>出勤 T2 ｜ 確認符合 TP 支援適應症</span>
                   </h2>
                 </div>
-                <p class="step-lead">符合下列任一類型（點擊下方適應症欄位可直接跳至對應 CHECK LIST）：</p>
+                <p class="step-lead">左右滑動檢視三大類型（點擊可直達對應 CHECK LIST）：</p>
 
-                <div class="indication-grid">
-                  <div class="ind-card ind-ohca">
-                    <div class="ind-head-row">
-                      <h3 class="ind-title">OHCA</h3>
+                <div class="carousel-wrap" data-carousel="indications">
+                  <button type="button" class="carousel-arrow prev" data-carousel-prev="indications" aria-label="上一項適應症">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                  </button>
+                  <button type="button" class="carousel-arrow next" data-carousel-next="indications" aria-label="下一項適應症">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                  </button>
+
+                  <div id="track-indications" class="carousel-track" tabindex="0" aria-label="三大適應症左右滑動清單">
+                    <div class="carousel-slide">
+                      <div class="ind-card ind-ohca">
+                        <h3 class="ind-title">OHCA</h3>
+                        <span class="ind-sublabel">OHCA 個案認定提示</span>
+                        <p class="ind-desc">無意識、無正常呼吸／脈搏，立即啟動接駁。</p>
+                      </div>
                     </div>
-                    <span class="ind-sublabel">OHCA 個案認定提示</span>
-                    <p class="ind-desc">無意識、無正常呼吸／脈搏，立即啟動接駁。</p>
+
+                    <div class="carousel-slide">
+                      <div class="ind-card ind-anaphy ind-interactive" role="button" tabindex="0" data-jump-checklist="section-anaphylaxis" aria-label="前往致命性過敏性休克 CHECK LIST">
+                        <h3 class="ind-title">致命性過敏性休克</h3>
+                        <span class="ind-sublabel">致命性過敏性休克說明</span>
+                        <p class="ind-desc">
+                          致命性過敏反應包含：意識不清、呼吸衰竭、出現喘鳴音（Stridor）或哮喘音（Wheezing）、發紺、有發生在嘴唇、舌頭及眼眶周圍等黏膜組織等血管性水腫、收縮壓小於 <strong class="hl-red">90 mmHg</strong> 或其他休克徵狀（如皮膚濕冷、微血管充填時間 <strong class="hl-red">大於 2 秒</strong> 等）。
+                        </p>
+                        <div class="ind-jump-hint">
+                          <span>前往致命性過敏性休克 CHECK LIST</span>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="carousel-slide">
+                      <div class="ind-card ind-resp ind-interactive" role="button" tabindex="0" data-jump-checklist="section-intubation" aria-label="前往呼吸衰竭需活人插管個案 CHECK LIST">
+                        <h3 class="ind-title">呼吸衰竭需活人插管個案</h3>
+                        <span class="ind-sublabel">滿足條件說明</span>
+                        <p class="ind-desc">
+                          意識昏迷（<strong class="hl-red">GCS＝3</strong>）傷病患，經放置口咽呼吸道、袋瓣罩甦醒球（BVM）及人工呼吸 <strong class="hl-red">2 分鐘</strong> 後，血氧濃度仍無法維持 <strong class="hl-red">＞90％</strong> 時，EMT-P 可考慮置入進階呼吸道或氣管內管插管。
+                        </p>
+                        <div class="ind-jump-hint">
+                          <span>前往呼吸衰竭活人插管 CHECK LIST</span>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                        </div>
+                      </div>
+                    </div>
                   </div>
 
-                  <div class="ind-card ind-anaphy ind-interactive" role="button" tabindex="0" data-jump-checklist="section-anaphylaxis" aria-label="前往致命性過敏性休克 CHECK LIST">
-                    <div class="ind-head-row">
-                      <h3 class="ind-title">致命性過敏性休克</h3>
-                    </div>
-                    <span class="ind-sublabel">致命性過敏性休克說明</span>
-                    <p class="ind-desc">
-                      致命性過敏反應包含：意識不清、呼吸衰竭、出現喘鳴音（Stridor）或哮喘音（Wheezing）、發紺、有發生在嘴唇、舌頭及眼眶周圍等黏膜組織等血管性水腫、收縮壓小於 <strong class="hl-red">90 mmHg</strong> 或其他休克徵狀（如皮膚濕冷、微血管充填時間 <strong class="hl-red">大於 2 秒</strong> 等）。
-                    </p>
-                    <div class="ind-jump-hint">
-                      <span>前往致命性過敏性休克 CHECK LIST</span>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-                    </div>
+                  <div class="carousel-nav" data-carousel-nav="indications">
+                    <button type="button" class="carousel-pill active" data-slide-to="0">1. OHCA</button>
+                    <button type="button" class="carousel-pill" data-slide-to="1">2. 過敏性休克</button>
+                    <button type="button" class="carousel-pill" data-slide-to="2">3. 活人插管</button>
                   </div>
-
-                  <div class="ind-card ind-resp ind-interactive" role="button" tabindex="0" data-jump-checklist="section-intubation" aria-label="前往呼吸衰竭需活人插管個案 CHECK LIST">
-                    <div class="ind-head-row">
-                      <h3 class="ind-title">呼吸衰竭需活人插管個案</h3>
-                    </div>
-                    <span class="ind-sublabel">滿足條件說明</span>
-                    <p class="ind-desc">
-                      意識昏迷（<strong class="hl-red">GCS＝3</strong>）傷病患，經放置口咽呼吸道、袋瓣罩甦醒球（BVM）及人工呼吸 <strong class="hl-red">2 分鐘</strong> 後，血氧濃度仍無法維持 <strong class="hl-red">＞90％</strong> 時，EMT-P 可考慮置入進階呼吸道或氣管內管插管。
-                    </p>
-                    <div class="ind-jump-hint">
-                      <span>前往呼吸衰竭活人插管 CHECK LIST</span>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-                    </div>
-                  </div>
+                  <div class="carousel-hint">← 左右滑動或點選上方標籤切換 →</div>
                 </div>
               </div>
             </article>
@@ -108,10 +126,10 @@
             <!-- Step 2 -->
             <article class="glass-card step-card" data-step="2">
               <div class="step-badge tabular" aria-hidden="true">2</div>
-              <div>
+              <div class="step-body">
                 <div class="step-header">
                   <h2 class="step-title">
-                    <svg class="step-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                    <svg class="step-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
                     <span>進線 119，開啟擴音</span>
                   </h2>
                   <a href="tel:119" class="btn btn-danger btn-sm">
@@ -120,18 +138,18 @@
                   </a>
                 </div>
                 <div class="script-quote">
-                  「您好～我是 <span class="hl-cyan">巴陵 OO</span>，現場患者符合偏遠地區接駁救護需要，尋求山下 TP 支援。」
+                  「您好～我是 <span id="step2-callsign" class="hl-cyan">巴陵 95</span>，現場患者符合偏遠地區接駁救護需要，尋求山下 TP 支援。」
                 </div>
               </div>
             </article>
 
-            <!-- Step 3 -->
+            <!-- Step 3 (附圖七：確認病情與交班顯示 CHECK LIST 勾選項目，不顯示時間戳) -->
             <article class="glass-card step-card" data-step="3">
               <div class="step-badge tabular" aria-hidden="true">3</div>
-              <div>
+              <div class="step-body">
                 <div class="step-header">
                   <h2 class="step-title">
-                    <svg class="step-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+                    <svg class="step-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
                     <span>維持通話，等待指揮中心尋找可支援之 TP</span>
                   </h2>
                   <button type="button" class="btn btn-sm" data-page-target="page-locations">查看接駁點車程 →</button>
@@ -145,6 +163,7 @@
                   <div class="tri-box">
                     <h4>確認病情與交班</h4>
                     <p>確認適應症，交班患者現況</p>
+                    <div id="step3-handover" class="handover-empty">尚未於 CHECK LIST 勾選項目</div>
                   </div>
                   <div class="tri-box">
                     <h4>約定接駁點</h4>
@@ -161,49 +180,68 @@
               </div>
             </article>
 
-            <!-- Step 4 -->
+            <!-- Step 4 (附圖8：兩個狀況框左右滑動 + 左右預覽提示) -->
             <article class="glass-card step-card" data-step="4">
               <div class="step-badge tabular" aria-hidden="true">4</div>
-              <div>
+              <div class="step-body">
                 <div class="step-header">
                   <h2 class="step-title">
-                    <svg class="step-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+                    <svg class="step-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
                     <span>雙方前往約定接駁點</span>
                   </h2>
                 </div>
-                <p class="step-lead">抵達後，由 TP 上患者車；依患者類型決定車輛去向：</p>
+                <p class="step-lead">抵達後，由 TP 上患者車；左右滑動依患者類型檢視車輛去向：</p>
 
-                <div class="outcome-grid">
-                  <div class="outcome-box ohca-box">
-                    <h4 class="outcome-title">OHCA 個案</h4>
-                    <p class="outcome-main">
-                      <span class="tag-pill tag-crimson">到院</span>
-                      <span>巴陵 1 車與支援的 ALS 車一起到院</span>
-                    </p>
-                    <div class="record-box">
-                      <div class="record-box-title">巴陵 2 車返隊 ｜ 救護紀錄表填寫</div>
-                      <div class="record-row">
-                        <span>處置狀態</span>
-                        <strong>未送醫－支援待命</strong>
+                <div class="carousel-wrap" data-carousel="outcomes">
+                  <button type="button" class="carousel-arrow prev" data-carousel-prev="outcomes" aria-label="上一個案類型">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                  </button>
+                  <button type="button" class="carousel-arrow next" data-carousel-next="outcomes" aria-label="下一個案類型">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                  </button>
+
+                  <div id="track-outcomes" class="carousel-track" tabindex="0" aria-label="接駁後車輛去向左右滑動清單">
+                    <div class="carousel-slide">
+                      <div class="outcome-box ohca-box">
+                        <h4 class="outcome-title">OHCA 個案</h4>
+                        <p class="outcome-main">
+                          <span class="tag-pill tag-crimson">到院</span>
+                          <span>巴陵 1 車與支援的 ALS 車一起到院</span>
+                        </p>
+                        <div class="record-box">
+                          <div class="record-box-title">巴陵 2 車返隊 ｜ 救護紀錄表填寫</div>
+                          <div class="record-row">
+                            <span>處置狀態</span>
+                            <strong>未送醫－支援待命</strong>
+                          </div>
+                          <div class="record-row">
+                            <span>備註欄位</span>
+                            <strong>支援 OHCA 案件</strong>
+                          </div>
+                          <div class="record-row">
+                            <span>簽名欄位</span>
+                            <strong>2 名救護人員簽名（其餘空白）</strong>
+                          </div>
+                        </div>
                       </div>
-                      <div class="record-row">
-                        <span>備註欄位</span>
-                        <strong>支援 OHCA 案件</strong>
-                      </div>
-                      <div class="record-row">
-                        <span>簽名欄位</span>
-                        <strong>2 名救護人員簽名（其餘空白）</strong>
+                    </div>
+
+                    <div class="carousel-slide">
+                      <div class="outcome-box other-box">
+                        <h4 class="outcome-title">致命性過敏性休克／呼吸衰竭需活人插管</h4>
+                        <p class="outcome-main">
+                          <span class="tag-pill tag-cyan">到院</span>
+                          <span>巴陵 1 車與支援的 ALS 車一起到院</span>
+                        </p>
                       </div>
                     </div>
                   </div>
 
-                  <div class="outcome-box other-box">
-                    <h4 class="outcome-title">致命性過敏性休克／呼吸衰竭需活人插管</h4>
-                    <p class="outcome-main">
-                      <span class="tag-pill tag-cyan">到院</span>
-                      <span>巴陵 1 車與支援的 ALS 車一起到院</span>
-                    </p>
+                  <div class="carousel-nav" data-carousel-nav="outcomes">
+                    <button type="button" class="carousel-pill active" data-slide-to="0">1. OHCA 個案</button>
+                    <button type="button" class="carousel-pill" data-slide-to="1">2. 過敏性休克／活人插管</button>
                   </div>
+                  <div class="carousel-hint">← 左右滑動切換案件處置去向 →</div>
                 </div>
               </div>
             </article>
@@ -211,10 +249,10 @@
             <!-- Step 5 -->
             <article class="glass-card step-card" data-step="5">
               <div class="step-badge tabular" aria-hidden="true">5</div>
-              <div>
+              <div class="step-body">
                 <div class="step-header">
                   <h2 class="step-title">
-                    <svg class="step-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>
+                    <svg class="step-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>
                     <span>支援同仁簽署救護紀錄表</span>
                   </h2>
                 </div>
@@ -229,39 +267,50 @@
         </section>
 
         <!-- ===============================================================
-             PAGE 2: 適應症評估 CHECK LIST
+             PAGE 2: 適應症評估 CHECK LIST (附圖一整合成單一可收合欄位 + #5 預設巴陵95/93/91)
              =============================================================== -->
         <section id="page-checklist" class="page-panel" role="tabpanel" aria-label="第 2 頁 適應症評估 CHECK LIST">
-          <div class="page-hero">
-            <div>
-              <div class="hero-kicker">TP 支援適應症現場動態評估表 ｜ 自動紀錄勾選時間</div>
-              <h2 class="hero-title">適應症評估 CHECK LIST</h2>
-              <p class="hero-desc">點擊任一細項即動態勾選，並於項目末尾自動顯示勾選時間；可一鍵生成圖片分享到 LINE。</p>
+          <header id="header-checklist" class="collapsible-header">
+            <div class="ch-top-row">
+              <div class="ch-title-wrap">
+                <h2 class="ch-title">適應症評估 CHECK LIST</h2>
+                <span class="ch-collapsed-pill">
+                  <span id="collapsed-ck-count" class="tag-pill tag-cyan tabular">已勾選 0 項</span>
+                </span>
+              </div>
+              <div class="ch-actions">
+                <button type="button" id="btn-share-line-top" class="btn btn-line btn-sm">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                  <span>生成圖片</span>
+                </button>
+              </div>
             </div>
-            <div class="hero-actions">
-              <button type="button" id="btn-share-line-top" class="btn btn-line">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-                <span>生成圖片分享到 LINE</span>
-              </button>
-            </div>
-          </div>
 
-          <!-- Unit Callsign + Status -->
-          <div class="glass-card checklist-meta-bar">
-            <div class="meta-input-group">
-              <label for="unit-callsign-input" class="meta-label">出勤呼號／備註</label>
-              <input id="unit-callsign-input" type="text" class="glass-input" value="巴陵分隊" placeholder="例如：巴陵 91、巴陵 OO" maxlength="40">
+            <div class="ch-body">
+              <div class="ch-body-inner">
+                <p class="ch-subline">點擊細項自動紀錄勾選時間，並即時同步至第 1 頁交班摘要。</p>
+                <div class="ch-meta-grid">
+                  <div class="callsign-bar">
+                    <div class="callsign-presets" role="group" aria-label="預設出勤呼號">
+                      <button type="button" class="preset-btn active" data-callsign-preset="巴陵 95">巴陵 95</button>
+                      <button type="button" class="preset-btn" data-callsign-preset="巴陵 93">巴陵 93</button>
+                      <button type="button" class="preset-btn" data-callsign-preset="巴陵 91">巴陵 91</button>
+                    </div>
+                    <input id="unit-callsign-input" type="text" class="glass-input-compact" value="巴陵 95" aria-label="出勤呼號與備註" placeholder="呼號／備註" maxlength="40">
+                  </div>
+                  <div id="checklist-status-pills" class="status-pills" aria-live="polite">
+                    <span class="tag-pill tag-cyan tabular">已勾選 0 項</span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div id="checklist-status-pills" class="status-pills" aria-live="polite">
-              <span class="tag-pill tag-cyan tabular">已勾選 0 項</span>
-            </div>
-          </div>
+          </header>
 
           <!-- Section 1: 致命性過敏性休克 -->
           <div id="section-anaphylaxis" class="glass-card ck-section">
             <div class="ck-section-header">
               <h3 class="ck-section-title">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-crimson)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--accent-crimson)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                 <span>一、致命性過敏性休克 CHECK LIST</span>
               </h3>
               <span class="tag-pill tag-crimson">致命性過敏反應</span>
@@ -271,7 +320,7 @@
 
             <div class="ck-subhead">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-              <span>其中「呼吸衰竭」細項：</span>
+              <span>其中「呼吸衰竭」細項（勾選任一項將自動勾選上方呼吸衰竭主項）：</span>
             </div>
             <div id="ck-anaphylaxis-resp" class="ck-list"></div>
           </div>
@@ -280,7 +329,7 @@
           <div id="section-intubation" class="glass-card ck-section">
             <div class="ck-section-header">
               <h3 class="ck-section-title">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9"/><path d="M8 10c-2.5 0-4.5 2-4.5 5 0 2.5 1.8 4.5 4.2 4.5 1.6 0 2.8-.9 3.3-2.2"/><path d="M16 10c2.5 0 4.5 2 4.5 5 0 2.5-1.8 4.5-4.2 4.5-1.6 0-2.8-.9-3.3-2.2"/></svg>
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v9"/><path d="M8 10c-2.5 0-4.5 2-4.5 5 0 2.5 1.8 4.5 4.2 4.5 1.6 0 2.8-.9 3.3-2.2"/><path d="M16 10c2.5 0 4.5 2 4.5 5 0 2.5-1.8 4.5-4.2 4.5-1.6 0-2.8-.9-3.3-2.2"/></svg>
                 <span>二、呼吸衰竭需活人插管個案 CHECK LIST</span>
               </h3>
               <span class="tag-pill tag-cyan">須同時符合兩項條件</span>
@@ -298,32 +347,29 @@
 
           <!-- Action Bar -->
           <div class="ck-action-bar">
-            <div class="ck-action-hint">
-              評估確認符合任一適應症後，可將檢核圖片傳送至 LINE 群組同步交班，並前往第 3 頁導航接駁點。
-            </div>
+            <div class="ck-action-hint">確認適應症後可生成檢核表圖片傳送至 LINE，並前往第 3 頁導航接駁點。</div>
             <div class="ck-action-btns">
               <button type="button" id="btn-clear-checks" class="btn btn-danger btn-sm">清除全部勾選</button>
-              <button type="button" id="btn-share-line" class="btn btn-line">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                <span>生成圖片分享到 LINE</span>
+              <button type="button" id="btn-share-line" class="btn btn-line btn-sm">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                <span>生成檢核表圖片</span>
               </button>
             </div>
           </div>
         </section>
 
         <!-- ===============================================================
-             PAGE 3: 接駁地點 (目前位置 + 支援單位雙車程估算 + Google Maps 導航)
+             PAGE 3: 接駁地點 (附圖9：取消最快抵達排序，改為 ALS車先到 10-20分鐘優先建議)
              =============================================================== -->
         <section id="page-locations" class="page-panel" role="tabpanel" aria-label="第 3 頁 接駁地點即時導航">
           <div class="page-hero">
             <div>
-              <div class="hero-kicker">即時 GPS 定位 ＋ 支援單位車程對照 ｜ 單擊卡片開啟導航</div>
               <h2 class="hero-title">接駁地點與即時車程</h2>
-              <p class="hero-desc">同時顯示「目前位置」與「支援單位」至各接駁點的時間與距離，點擊任一地點框即可直接開啟 Google Maps 導航。</p>
+              <p class="hero-desc">同時顯示「目前位置」與「支援單位」至各接駁點車程，點擊框框直接開啟 Google Maps 導航。</p>
             </div>
           </div>
 
-          <!-- Live GPS Telemetry Card (附圖一：增加「目前位置」按鈕於巴陵／復興試算前) -->
+          <!-- Live GPS Telemetry Card -->
           <div class="glass-card gps-banner">
             <div class="gps-banner-info">
               <div class="gps-icon-wrap" aria-hidden="true">
@@ -344,21 +390,27 @@
             </div>
           </div>
 
-          <!-- Station Filter & Sort Bar -->
+          <!-- Station Filter & ALS車先到 Button (附圖9) -->
           <div class="filter-bar">
             <div class="filter-pills" role="group" aria-label="篩選分隊接駁地點">
               <button type="button" class="filter-pill active" data-filter="all">全部地點 (10)</button>
               <button type="button" class="filter-pill" data-filter="fuxing">復興分隊 (5)</button>
               <button type="button" class="filter-pill" data-filter="baling">巴陵分隊 (5)</button>
             </div>
-            <button type="button" id="btn-sort-eta" class="filter-pill">依最快抵達排序</button>
+            <button type="button" id="btn-als-first" class="filter-pill als-pill">ALS車先到</button>
           </div>
 
-          <!-- Sorted Combined View -->
-          <div id="group-sorted" class="station-group" hidden>
+          <!-- Clinical Advice Strip for ALS車先到 (Req #11) -->
+          <div id="als-advice-banner" class="als-advice-banner" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+            <span>僅顯示 ALS 支援車先到之接駁點（依 ALS 車最快抵達排序）｜建議優先選擇 ALS 車先到 10–20 分鐘之接駁點</span>
+          </div>
+
+          <!-- ALS-First Filtered & Sorted View -->
+          <div id="group-als-first" class="station-group" hidden>
             <div class="station-heading">
               <div class="station-heading-left">
-                <h3><span class="station-dot baling"></span>依預估最快抵達排序</h3>
+                <h3><span class="station-dot indigo"></span>ALS 車先到接駁點</h3>
                 <label class="support-picker">
                   <span class="support-picker-label">支援單位</span>
                   <select class="support-select" aria-label="選擇支援單位">
@@ -371,12 +423,12 @@
                   </select>
                 </label>
               </div>
-              <span class="station-hint">點擊框框開啟 Google Maps 導航</span>
+              <span class="station-hint">依 ALS 支援車最快抵達排序</span>
             </div>
-            <div id="grid-sorted" class="location-grid"></div>
+            <div id="grid-als-first" class="location-grid"></div>
           </div>
 
-          <!-- Fuxing Group (附圖二：支援單位選擇欄位於標題後方) -->
+          <!-- Fuxing Group -->
           <div id="group-fuxing" class="station-group">
             <div class="station-heading">
               <div class="station-heading-left">
@@ -398,7 +450,7 @@
             <div id="grid-fuxing" class="location-grid"></div>
           </div>
 
-          <!-- Baling Group (附圖二：支援單位選擇欄位於標題後方) -->
+          <!-- Baling Group -->
           <div id="group-baling" class="station-group">
             <div class="station-heading">
               <div class="station-heading-left">
@@ -424,24 +476,12 @@
       </main>
 
       <footer class="mac-footer">
-        <span>巴陵接駁救護作業規範（第三版 V3 PWA）</span>
-        <div class="footer-tools">
-          <button type="button" id="btn-theme" class="footer-pill-btn">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-            <span id="theme-label">夜間玻璃模式</span>
-          </button>
-          <button type="button" id="btn-install-pwa" class="footer-pill-btn">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-            <span>加入主畫面</span>
-          </button>
-        </div>
+        <span>巴陵接駁救護作業規範（第三版 V3.3 PWA）</span>
       </footer>
     </div>
   </div>
 
-  <!-- =====================================================================
-       Universal Apple Glass Floating Bottom Dock (iPhone / Android / iPad)
-       ===================================================================== -->
+  <!-- Universal Floating Bottom Dock -->
   <div class="floating-dock-wrap">
     <nav class="mobile-dock" role="tablist" aria-label="主要頁面導覽">
       <button type="button" class="dock-btn" role="tab" aria-selected="true" data-page-target="page-workflow">
@@ -460,11 +500,11 @@
     </nav>
   </div>
 
-  <!-- Modal 1: LINE Share PNG -->
+  <!-- Modal 1: PNG Preview & Download / Copy / LINE Text (附件四：已移除一鍵分享圖片到 LINE 按鈕) -->
   <div id="modal-share" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" hidden>
     <div class="modal-sheet">
       <div class="modal-header">
-        <h3 id="share-modal-title" class="modal-title">檢核表圖片已生成｜分享至 LINE</h3>
+        <h3 id="share-modal-title" class="modal-title">檢核表圖片已生成</h3>
         <button type="button" class="icon-btn" data-close-modal aria-label="關閉視窗">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
@@ -474,7 +514,6 @@
           <img id="share-preview-img" class="share-preview-img" alt="適應症評估 CHECK LIST 生成圖片預覽">
         </div>
         <div class="modal-actions">
-          <button type="button" id="btn-native-line-share" class="btn btn-line span-2">一鍵分享圖片到 LINE（系統分享）</button>
           <button type="button" id="btn-download-png" class="btn btn-primary">下載圖片 (PNG)</button>
           <button type="button" id="btn-copy-png" class="btn">複製圖片貼到 LINE</button>
           <button type="button" id="btn-line-text" class="btn span-2">以 LINE 傳送文字時間摘要</button>
@@ -505,17 +544,17 @@
     </div>
   </div>
 
-  <!-- Modal 3: PWA Install Guide -->
+  <!-- Modal 3: PWA Install Guide (加入桌面) -->
   <div id="modal-install" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="install-modal-title" hidden>
     <div class="modal-sheet modal-sheet-md">
       <div class="modal-header">
-        <h3 id="install-modal-title" class="modal-title">加入主畫面（安裝 PWA）</h3>
+        <h3 id="install-modal-title" class="modal-title">加入桌面（安裝 PWA）</h3>
         <button type="button" class="icon-btn" data-close-modal aria-label="關閉視窗">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
       <div class="modal-body">
-        <p class="hero-desc m-0">將「巴陵接駁救護 V3」安裝至手機或平板主畫面，即可享有全螢幕 App 體驗、離線快取與自動 GPS 定位：</p>
+        <p class="hero-desc m-0">將「巴陵接駁救護 V3」加入手機或平板桌面，即可享有全螢幕 App 體驗、離線快取與自動 GPS 定位：</p>
         <div class="tri-box">
           <h4>iPhone / iPad（Safari）</h4>
           <p>點擊下方工具列的「分享」圖示 → 選擇「加入主畫面」→ 點擊「新增」。</p>

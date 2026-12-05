@@ -3,7 +3,7 @@
    Strict origin/response allowlist, zero opaque/error cache poisoning
    ========================================================================== */
 
-const CACHE_NAME = 'baling-ems-pwa-v3.2.0';
+const CACHE_NAME = 'baling-ems-pwa-v3.3.0';
 const ALLOWED_FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
 
 const CORE_ASSETS = [

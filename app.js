@@ -1,9 +1,6 @@
 /* ==========================================================================
-   巴陵接駁救護 V3.2 — Security-Hardened Zero-Trust PWA Core
-   - Zero innerHTML / eval / inline styles (OWASP XSS-proof DOM construction)
-   - Strict localStorage schema validation & prototype-pollution immunity
-   - Strict URL allowlist, coordinate/OSRM bounds validation & request dedupe
-   - Concurrency sequence guards & AbortController cancellation under load
+   巴陵接駁救護 V3.3 — Zero-Trust Security-Hardened PWA Core
+   All 11 Field UI Adjustments + Strict OWASP XSS/Pollution/Race Immunity
    ========================================================================== */
 
 (() => {
@@ -14,6 +11,8 @@
   const SAFE_QR_PATH_RE = /^\.\/assets\/qr\/[a-z0-9_]+\.png$/;
   const HMS_RE = /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/;
   const DT_RE = /^\d{4}\/(?:0[1-9]|1[0-2])\/(?:0[1-9]|[12]\d|3[01]) (?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/;
+  const DEFAULT_CALLSIGN = '巴陵 95';
+  const CALLSIGN_PRESETS = Object.freeze(['巴陵 95', '巴陵 93', '巴陵 91']);
 
   function deepFreeze(obj) {
     if (obj && typeof obj === 'object' && !Object.isFrozen(obj)) {
@@ -24,7 +23,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 1. Verified Clinical Checklist Data (Structured Rich Segments — Zero HTML)
+  // 1. Clinical Checklist Data (Zero HTML, Includes Req #3 Shock Sign Checkboxes)
   // --------------------------------------------------------------------------
   const RESP_FAILURE_ITEMS = deepFreeze([
     { key: 'rf1', plain: '嗜睡、意識混亂、對刺激反應變差或昏迷', parts: [['t', '嗜睡、意識混亂、對刺激反應變差或昏迷']] },
@@ -56,6 +55,11 @@
       },
       { id: 'ana_c6', plain: '呼吸衰竭（須符合下方「呼吸衰竭細項」任一表現）', parts: [['redb', '呼吸衰竭'], ['t', '（須符合下方「呼吸衰竭細項」任一表現）']] }
     ],
+    // Req #3: 休克表徵：體溫濕冷、膚色蒼白發紺
+    anaphylaxisShockSigns: [
+      { id: 'ana_sh1', plain: '休克表徵：體溫濕冷', parts: [['t', '體溫濕冷']] },
+      { id: 'ana_sh2', plain: '休克表徵：膚色蒼白發紺', parts: [['t', '膚色蒼白發紺']] }
+    ],
     anaphylaxisResp: RESP_FAILURE_ITEMS.map((i) => ({ id: `ana_${i.key}`, plain: i.plain, parts: i.parts })),
     intubationResp: RESP_FAILURE_ITEMS.map((i) => ({ id: `int_${i.key}`, plain: i.plain, parts: i.parts })),
     intubationMust: {
@@ -65,17 +69,21 @@
     }
   });
 
+  const ANAPHY_RESP_IDS = Object.freeze(CHECKLIST_SECTIONS.anaphylaxisResp.map((i) => i.id));
+  const ANAPHY_SHOCK_IDS = Object.freeze(CHECKLIST_SECTIONS.anaphylaxisShockSigns.map((i) => i.id));
+
   const VALID_CHECKLIST_IDS = Object.freeze(
     new Set([
       ...CHECKLIST_SECTIONS.anaphylaxisCore.map((i) => i.id),
-      ...CHECKLIST_SECTIONS.anaphylaxisResp.map((i) => i.id),
+      ...ANAPHY_SHOCK_IDS,
+      ...ANAPHY_RESP_IDS,
       ...CHECKLIST_SECTIONS.intubationResp.map((i) => i.id),
       CHECKLIST_SECTIONS.intubationMust.id
     ])
   );
 
   // --------------------------------------------------------------------------
-  // 2. Verified 10 Shuttle Locations & 7 Taoyuan Fire Stations (Immutable)
+  // 2. Verified 10 Shuttle Locations & 7 Official Fire Stations (Immutable)
   // --------------------------------------------------------------------------
   const SHUTTLE_LOCATIONS = deepFreeze([
     { id: 'fx01', station: 'fuxing', stationName: '復興分隊', num: '01', name: '綠箱土雞城', sub: '新北市三峽區圳頭路 1-3 號（台7乙線）', lat: 24.8909693, lng: 121.3751004, navDest: '237新北市三峽區圳頭路1-3號綠竹鄉土雞城', shortUrl: 'https://maps.app.goo.gl/HbeLRUnv7ENFxgEN6?g_st=ic', qrPath: './assets/qr/fuxing_qr_1.png' },
@@ -105,7 +113,7 @@
   });
 
   // --------------------------------------------------------------------------
-  // 3. Application State (Prototype-Null Maps for Zero Pollution)
+  // 3. Application State
   // --------------------------------------------------------------------------
   const STORAGE_KEY_CHECKS = 'baling_ems_v3_checks';
   const STORAGE_KEY_UNIT = 'baling_ems_v3_unit';
@@ -115,7 +123,7 @@
   const state = {
     activePage: 'page-workflow',
     checks: Object.create(null),
-    unitCallsign: '巴陵分隊',
+    unitCallsign: DEFAULT_CALLSIGN,
     originMode: 'gps',
     gps: {
       status: 'searching',
@@ -136,16 +144,15 @@
     supportRoutesCache: Object.create(null),
     supportInFlight: Object.create(null),
     stationFilter: 'all',
-    sortByEta: false,
+    alsFirstOnly: false, // Req #11: ALS車先到 mode
     deferredInstallPrompt: null,
     lastShareBlob: null,
-    lastShareFile: null,
     lastShareFilename: '',
     lastShareDataUrl: ''
   };
 
   // --------------------------------------------------------------------------
-  // 4. Security Sanitizers & Pure Utilities
+  // 4. Security Sanitizers & Pure Helpers
   // --------------------------------------------------------------------------
   const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
   const pad2 = (n) => String(n).padStart(2, '0');
@@ -154,33 +161,22 @@
   const formatFileStamp = (d = new Date()) => `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
 
   function isValidCoord(lat, lng) {
-    return (
-      typeof lat === 'number' &&
-      typeof lng === 'number' &&
-      Number.isFinite(lat) &&
-      Number.isFinite(lng) &&
-      lat >= -90 &&
-      lat <= 90 &&
-      lng >= -180 &&
-      lng <= 180
-    );
+    return typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
   }
 
   function sanitizeCallsign(raw) {
-    if (typeof raw !== 'string') return '巴陵分隊';
-    // Strip ASCII control chars, Unicode BiDi overrides, angle brackets, quotes
+    if (typeof raw !== 'string') return DEFAULT_CALLSIGN;
     const cleaned = raw
       .replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069<>'"`\\]/g, '')
       .trim()
       .slice(0, 40);
-    return cleaned || '巴陵分隊';
+    return cleaned || DEFAULT_CALLSIGN;
   }
 
   function sanitizeExternalUrl(rawUrl) {
     try {
       const parsed = new URL(rawUrl);
-      if (parsed.protocol !== 'https:') return '#';
-      if (!ALLOWED_EXTERNAL_HOSTS.has(parsed.hostname)) return '#';
+      if (parsed.protocol !== 'https:' || !ALLOWED_EXTERNAL_HOSTS.has(parsed.hostname)) return '#';
       return parsed.href;
     } catch (_) {
       return '#';
@@ -193,16 +189,13 @@
     const toRad = (deg) => (deg * Math.PI) / 180;
     const dLat = toRad(lat2 - lat1);
     const dLng = toRad(lng2 - lng1);
-    const a =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
     return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
   function formatDistance(meters) {
     if (typeof meters !== 'number' || !Number.isFinite(meters) || meters < 0) return '—';
-    if (meters < 1000) return `${Math.round(meters)} 公尺`;
-    return `${(meters / 1000).toFixed(1)} 公里`;
+    return meters < 1000 ? `${Math.round(meters)} 公尺` : `${(meters / 1000).toFixed(1)} 公里`;
   }
 
   function formatDuration(seconds) {
@@ -225,15 +218,14 @@
 
   let toastTimer = null;
   function showToast(msg) {
-    const el = document.getElementById('mac-toast');
-    if (!el) return;
-    el.textContent = String(msg).slice(0, 120);
-    el.classList.add('show');
+    const elNode = document.getElementById('mac-toast');
+    if (!elNode) return;
+    elNode.textContent = String(msg).slice(0, 120);
+    elNode.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    toastTimer = setTimeout(() => elNode.classList.remove('show'), 2600);
   }
 
-  // Safe SVG Element Builder (Zero innerHTML)
   function createSvgIcon(size, strokeWidth, specs) {
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('width', String(size));
@@ -280,7 +272,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 5. Hardened Persistence & Theme
+  // 5. Persistence, Callsign Presets (Req #5) & Theme (Req #6)
   // --------------------------------------------------------------------------
   function loadSavedState() {
     try {
@@ -292,14 +284,7 @@
           Object.keys(parsed).forEach((k) => {
             if (!VALID_CHECKLIST_IDS.has(k)) return;
             const entry = parsed[k];
-            if (
-              entry &&
-              typeof entry === 'object' &&
-              typeof entry.time === 'string' &&
-              HMS_RE.test(entry.time) &&
-              typeof entry.full === 'string' &&
-              DT_RE.test(entry.full)
-            ) {
+            if (entry && typeof entry === 'object' && typeof entry.time === 'string' && HMS_RE.test(entry.time) && typeof entry.full === 'string' && DT_RE.test(entry.full)) {
               clean[k] = { time: entry.time, full: entry.full };
             }
           });
@@ -317,9 +302,7 @@
 
     try {
       const savedSupport = localStorage.getItem(STORAGE_KEY_SUPPORT);
-      if (savedSupport && hasOwn(SUPPORT_UNITS, savedSupport)) {
-        state.supportUnit = savedSupport;
-      }
+      if (savedSupport && hasOwn(SUPPORT_UNITS, savedSupport)) state.supportUnit = savedSupport;
     } catch (_) {}
 
     try {
@@ -340,22 +323,119 @@
     } catch (_) {}
   }
 
+  function syncCallsignUi() {
+    const inp = document.getElementById('unit-callsign-input');
+    if (inp && inp.value !== state.unitCallsign) inp.value = state.unitCallsign;
+
+    document.querySelectorAll('[data-callsign-preset]').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-callsign-preset') === state.unitCallsign);
+    });
+
+    const step2Call = document.getElementById('step2-callsign');
+    if (step2Call) step2Call.textContent = state.unitCallsign;
+  }
+
+  function setCallsign(raw, persist = true) {
+    state.unitCallsign = sanitizeCallsign(raw);
+    if (persist) {
+      try { localStorage.setItem(STORAGE_KEY_UNIT, state.unitCallsign); } catch (_) {}
+    }
+    syncCallsignUi();
+  }
+
   function toggleTheme() {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
     try { localStorage.setItem(STORAGE_KEY_THEME, next); } catch (_) {}
     updateThemeLabel();
-    showToast(next === 'dark' ? '已切換為深色夜勤玻璃模式' : '已切換為淺色日間玻璃模式');
+    showToast(next === 'dark' ? '已切換為夜間模式' : '已切換為日間模式');
   }
 
   function updateThemeLabel() {
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     const lbl = document.getElementById('theme-label');
-    if (lbl) lbl.textContent = isDark ? '日間玻璃模式' : '夜間玻璃模式';
+    if (lbl) lbl.textContent = isDark ? '日間模式' : '夜間模式';
   }
 
   // --------------------------------------------------------------------------
-  // 6. Page Navigation & Direct Jump to Specific Checklist Section
+  // 6. Scroll-Up Collapsible Headers (Req #1 & Req #8)
+  // --------------------------------------------------------------------------
+  function updateCollapsibleHeaders() {
+    const y = window.scrollY;
+    const headers = [document.getElementById('header-workflow'), document.getElementById('header-checklist')];
+    headers.forEach((h) => {
+      if (!h) return;
+      const collapsed = h.classList.contains('is-collapsed');
+      if (!collapsed && y > 68) {
+        h.classList.add('is-collapsed');
+      } else if (collapsed && y < 20) {
+        h.classList.remove('is-collapsed');
+      }
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 7. Horizontal Peek Carousels for Step 1 & Step 4 (Req #7 & Req #10)
+  // --------------------------------------------------------------------------
+  function initCarousel(name) {
+    const wrap = document.querySelector(`[data-carousel="${name}"]`);
+    const track = document.getElementById(`track-${name}`);
+    if (!wrap || !track) return;
+
+    const slides = Array.from(track.querySelectorAll('.carousel-slide'));
+    const prevBtn = wrap.querySelector(`[data-carousel-prev="${name}"]`);
+    const nextBtn = wrap.querySelector(`[data-carousel-next="${name}"]`);
+    const navBtns = Array.from(wrap.querySelectorAll(`[data-carousel-nav="${name}"] .carousel-pill`));
+
+    let currentIdx = 0;
+
+    function getNearestIndex() {
+      const trackCenter = track.scrollLeft + track.clientWidth / 2;
+      let best = 0;
+      let bestDist = Infinity;
+      slides.forEach((s, idx) => {
+        const slideCenter = s.offsetLeft + s.offsetWidth / 2;
+        const d = Math.abs(slideCenter - trackCenter);
+        if (d < bestDist) { bestDist = d; best = idx; }
+      });
+      return best;
+    }
+
+    function updateIndicators() {
+      currentIdx = getNearestIndex();
+      navBtns.forEach((b, idx) => b.classList.toggle('active', idx === currentIdx));
+      if (prevBtn) prevBtn.classList.toggle('is-edge', currentIdx <= 0);
+      if (nextBtn) nextBtn.classList.toggle('is-edge', currentIdx >= slides.length - 1);
+    }
+
+    function scrollToSlide(idx) {
+      const clamped = Math.max(0, Math.min(slides.length - 1, idx));
+      const slide = slides[clamped];
+      if (!slide) return;
+      const targetLeft = slide.offsetLeft - (track.clientWidth - slide.offsetWidth) / 2;
+      track.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    }
+
+    prevBtn?.addEventListener('click', () => scrollToSlide(currentIdx - 1));
+    nextBtn?.addEventListener('click', () => scrollToSlide(currentIdx + 1));
+    navBtns.forEach((b) => {
+      b.addEventListener('click', () => scrollToSlide(Number(b.getAttribute('data-slide-to') || 0)));
+    });
+
+    let rafId = null;
+    track.addEventListener('scroll', () => {
+      if (rafId != null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        updateIndicators();
+      });
+    }, { passive: true });
+
+    updateIndicators();
+  }
+
+  // --------------------------------------------------------------------------
+  // 8. Page Navigation & Jump to Checklist Section
   // --------------------------------------------------------------------------
   const VALID_PAGES = Object.freeze(new Set(['page-workflow', 'page-checklist', 'page-locations']));
   const VALID_SECTIONS = Object.freeze(new Set(['section-anaphylaxis', 'section-intubation']));
@@ -369,7 +449,10 @@
     document.querySelectorAll('[data-page-target]').forEach((btn) => {
       btn.setAttribute('aria-selected', btn.getAttribute('data-page-target') === pageId ? 'true' : 'false');
     });
-    if (scrollToTop) window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (scrollToTop) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      updateCollapsibleHeaders();
+    }
   }
 
   function jumpToChecklistSection(sectionId) {
@@ -385,13 +468,37 @@
   }
 
   // --------------------------------------------------------------------------
-  // 7. Page 2 — Dynamic Checklist (Zero-innerHTML Safe DOM Builder)
+  // 9. Page 2 — Dynamic Checklist (Req #2 Auto-Check Parent + Req #3 Shock Signs + Req #9 Handover Mirror)
   // --------------------------------------------------------------------------
+  const rowRefs = Object.create(null);
+
   function renderTimestampPill(container, timeStr) {
     container.replaceChildren();
     if (!timeStr) return;
     container.appendChild(createSvgIcon(11, 2.4, ICON_SPECS.clock));
     container.appendChild(el('span', null, timeStr));
+  }
+
+  function setItemCheckedState(itemId, checked, now = new Date()) {
+    if (!VALID_CHECKLIST_IDS.has(itemId)) return;
+    const ref = rowRefs[itemId];
+    if (checked) {
+      if (!state.checks[itemId]) {
+        state.checks[itemId] = { time: formatTimeHMS(now), full: formatDateTime(now) };
+      }
+      if (ref) {
+        ref.input.checked = true;
+        ref.label.classList.add('checked', `${ref.variant}-checked`);
+        renderTimestampPill(ref.tsEl, state.checks[itemId].time);
+      }
+    } else {
+      delete state.checks[itemId];
+      if (ref) {
+        ref.input.checked = false;
+        ref.label.classList.remove('checked', `${ref.variant}-checked`);
+        renderTimestampPill(ref.tsEl, '');
+      }
+    }
   }
 
   function createChecklistRow(item, variant) {
@@ -414,13 +521,9 @@
 
     const body = el('span', 'ck-body');
     item.parts.forEach(([kind, text]) => {
-      if (kind === 't') {
-        body.appendChild(document.createTextNode(text));
-      } else if (kind === 'red') {
-        body.appendChild(el('span', 'hl-red', text));
-      } else if (kind === 'redb') {
-        body.appendChild(el('strong', 'hl-red', text));
-      }
+      if (kind === 't') body.appendChild(document.createTextNode(text));
+      else if (kind === 'red') body.appendChild(el('span', 'hl-red', text));
+      else if (kind === 'redb') body.appendChild(el('strong', 'hl-red', text));
     });
 
     const tsEl = el('span', 'ck-timestamp tabular');
@@ -428,29 +531,51 @@
     body.appendChild(tsEl);
 
     label.append(input, box, body);
+    rowRefs[item.id] = { label, input, tsEl, variant };
 
     input.addEventListener('change', () => {
-      if (input.checked) {
-        const now = new Date();
-        state.checks[item.id] = { time: formatTimeHMS(now), full: formatDateTime(now) };
-        label.classList.add('checked', `${variant}-checked`);
-        renderTimestampPill(tsEl, state.checks[item.id].time);
-      } else {
-        delete state.checks[item.id];
-        label.classList.remove('checked', `${variant}-checked`);
-        renderTimestampPill(tsEl, '');
+      const now = new Date();
+      setItemCheckedState(item.id, input.checked, now);
+
+      // Req #2: Checking any respiratory failure sub-item auto-checks parent 呼吸衰竭 (ana_c6)
+      if (ANAPHY_RESP_IDS.includes(item.id)) {
+        const anyRespChecked = ANAPHY_RESP_IDS.some((id) => Boolean(state.checks[id]));
+        setItemCheckedState('ana_c6', anyRespChecked, now);
       }
+
+      // Req #3: Checking any shock sign sub-item (體溫濕冷 / 膚色蒼白發紺) auto-checks parent shock item (ana_c5)
+      if (ANAPHY_SHOCK_IDS.includes(item.id) && input.checked) {
+        setItemCheckedState('ana_c5', true, now);
+      }
+
       saveChecks();
       updateChecklistSummary();
+      renderStep3Handover();
     });
 
     return label;
   }
 
   function renderChecklist() {
-    const unitInput = document.getElementById('unit-callsign-input');
-    if (unitInput) {
-      unitInput.value = state.unitCallsign;
+    Object.keys(rowRefs).forEach((k) => delete rowRefs[k]);
+    syncCallsignUi();
+
+    // Section 1 Core + Nested Shock Signs Sub-group right under ana_c5 (Req #3)
+    const anaCoreContainer = document.getElementById('ck-anaphylaxis-core');
+    if (anaCoreContainer) {
+      const frag = document.createDocumentFragment();
+      CHECKLIST_SECTIONS.anaphylaxisCore.forEach((item) => {
+        frag.appendChild(createChecklistRow(item, 'anaphy'));
+        if (item.id === 'ana_c5') {
+          const subGroup = el('div', 'ck-sub-group');
+          subGroup.appendChild(el('div', 'ck-sub-group-label', '▸ 休克表徵細項：'));
+          CHECKLIST_SECTIONS.anaphylaxisShockSigns.forEach((sh) => {
+            subGroup.appendChild(createChecklistRow(sh, 'anaphy'));
+          });
+          frag.appendChild(subGroup);
+        }
+      });
+      anaCoreContainer.replaceChildren(frag);
     }
 
     const fill = (id, list, variant) => {
@@ -461,18 +586,58 @@
       container.replaceChildren(frag);
     };
 
-    fill('ck-anaphylaxis-core', CHECKLIST_SECTIONS.anaphylaxisCore, 'anaphy');
     fill('ck-anaphylaxis-resp', CHECKLIST_SECTIONS.anaphylaxisResp, 'anaphy');
     fill('ck-intubation-resp', CHECKLIST_SECTIONS.intubationResp, 'cyan');
     fill('ck-intubation-must', [CHECKLIST_SECTIONS.intubationMust], 'must');
 
     updateChecklistSummary();
+    renderStep3Handover();
+  }
+
+  // Req #9: Mirror checked CHECK LIST items inside Page 1 Step 3 「確認病情與交班」 WITHOUT timestamps
+  function renderStep3Handover() {
+    const box = document.getElementById('step3-handover');
+    if (!box) return;
+
+    const anaAll = [
+      ...CHECKLIST_SECTIONS.anaphylaxisCore,
+      ...CHECKLIST_SECTIONS.anaphylaxisShockSigns,
+      ...CHECKLIST_SECTIONS.anaphylaxisResp
+    ].filter((i) => Boolean(state.checks[i.id]));
+
+    const intAll = [
+      ...CHECKLIST_SECTIONS.intubationResp,
+      CHECKLIST_SECTIONS.intubationMust
+    ].filter((i) => Boolean(state.checks[i.id]));
+
+    if (anaAll.length === 0 && intAll.length === 0) {
+      box.className = 'handover-empty';
+      box.textContent = '尚未於 CHECK LIST 勾選項目（勾選後自動帶入交班重點）';
+      return;
+    }
+
+    box.className = 'handover-box';
+    const frag = document.createDocumentFragment();
+
+    const appendGroup = (title, isIntub, list) => {
+      if (list.length === 0) return;
+      frag.appendChild(el('div', `handover-group-title${isIntub ? ' intub' : ''}`, title));
+      const ul = el('ul', 'handover-list');
+      list.forEach((item) => ul.appendChild(el('li', null, item.plain)));
+      frag.appendChild(ul);
+    };
+
+    appendGroup('▸ 致命性過敏性休克已勾選：', false, anaAll);
+    appendGroup('▸ 呼吸衰竭需活人插管已勾選：', true, intAll);
+
+    box.replaceChildren(frag);
   }
 
   function getChecklistQualification() {
     const total = Object.keys(state.checks).length;
     const isAnaphylaxisQualified =
       CHECKLIST_SECTIONS.anaphylaxisCore.some((i) => Boolean(state.checks[i.id])) ||
+      CHECKLIST_SECTIONS.anaphylaxisShockSigns.some((i) => Boolean(state.checks[i.id])) ||
       CHECKLIST_SECTIONS.anaphylaxisResp.some((i) => Boolean(state.checks[i.id]));
     const intRespHit = CHECKLIST_SECTIONS.intubationResp.some((i) => Boolean(state.checks[i.id]));
     const intMustHit = Boolean(state.checks[CHECKLIST_SECTIONS.intubationMust.id]);
@@ -486,18 +651,16 @@
       badge.textContent = String(q.total);
       badge.hidden = q.total === 0;
     });
+    const collapsedCount = document.getElementById('collapsed-ck-count');
+    if (collapsedCount) collapsedCount.textContent = `已勾選 ${q.total} 項`;
+
     const pillsEl = document.getElementById('checklist-status-pills');
     if (pillsEl) {
       const frag = document.createDocumentFragment();
       frag.appendChild(el('span', 'tag-pill tag-cyan tabular', `已勾選 ${q.total} 項`));
-      if (q.isAnaphylaxisQualified) {
-        frag.appendChild(el('span', 'tag-pill tag-crimson', '符合：致命性過敏性休克'));
-      }
-      if (q.isIntubationQualified) {
-        frag.appendChild(el('span', 'tag-pill tag-emerald', '符合：呼吸衰竭需活人插管'));
-      } else if (q.intRespHit || q.intMustHit) {
-        frag.appendChild(el('span', 'tag-pill tag-amber', '插管評估進行中（須同時符合兩項條件）'));
-      }
+      if (q.isAnaphylaxisQualified) frag.appendChild(el('span', 'tag-pill tag-crimson', '符合：致命性過敏性休克'));
+      if (q.isIntubationQualified) frag.appendChild(el('span', 'tag-pill tag-emerald', '符合：呼吸衰竭需活人插管'));
+      else if (q.intRespHit || q.intMustHit) frag.appendChild(el('span', 'tag-pill tag-amber', '插管評估進行中'));
       pillsEl.replaceChildren(frag);
     }
   }
@@ -513,7 +676,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 8. Page 2 — High-DPI Retina Canvas Renderer & Share to LINE
+  // 10. Page 2 — High-DPI Retina Canvas Renderer (Req #4: Native Share Removed)
   // --------------------------------------------------------------------------
   function drawRoundRect(ctx, x, y, w, h, r) {
     const rad = Math.min(r, w / 2, h / 2);
@@ -566,14 +729,20 @@
       return { item, rec, h: Math.max(66, totalLines * 36 + 26) };
     };
 
-    const s1Core = CHECKLIST_SECTIONS.anaphylaxisCore.map(measureRow);
+    const s1CoreOrdered = [];
+    CHECKLIST_SECTIONS.anaphylaxisCore.forEach((item) => {
+      s1CoreOrdered.push(measureRow(item));
+      if (item.id === 'ana_c5') {
+        CHECKLIST_SECTIONS.anaphylaxisShockSigns.forEach((sh) => s1CoreOrdered.push(measureRow(sh)));
+      }
+    });
     const s1Resp = CHECKLIST_SECTIONS.anaphylaxisResp.map(measureRow);
     const s2Resp = CHECKLIST_SECTIONS.intubationResp.map(measureRow);
     const s2Must = measureRow(CHECKLIST_SECTIONS.intubationMust);
     const sumH = (arr) => arr.reduce((acc, r) => acc + r.h + 10, 0);
 
     const headerH = 224;
-    const s1H = 92 + sumH(s1Core) + 54 + sumH(s1Resp) + 26;
+    const s1H = 92 + sumH(s1CoreOrdered) + 54 + sumH(s1Resp) + 26;
     const s2H = 92 + 44 + sumH(s2Resp) + 58 + s2Must.h + 36;
     const footerH = 88;
     const H = PAD + headerH + 24 + s1H + 24 + s2H + 20 + footerH + PAD;
@@ -640,7 +809,7 @@
       : '定位座標：未取得 GPS';
     ctx.fillStyle = '#334155';
     ctx.font = `600 22px ${FONT_SANS}`;
-    ctx.fillText(`出勤單位：${safeUnit}    ｜    ${gpsText}`, PAD + 28, y + 148, CARD_W - 56);
+    ctx.fillText(`出勤呼號：${safeUnit}    ｜    ${gpsText}`, PAD + 28, y + 148, CARD_W - 56);
 
     const q = getChecklistQualification();
     let px = PAD + 28;
@@ -743,7 +912,11 @@
     ctx.fillText('致命性過敏反應包含下列臨床表現（已勾選項目末尾附註時間戳記）：', PAD + 26, y + 78);
 
     let cy = y + 96;
-    s1Core.forEach((r) => { drawRow(r, PAD + 24, cy, CARD_W - 48, '#dc2626', 'rgba(220,38,38,0.09)', 'rgba(220,38,38,0.34)'); cy += r.h + 10; });
+    s1CoreOrdered.forEach((r) => {
+      const indent = ANAPHY_SHOCK_IDS.includes(r.item.id) ? 28 : 0;
+      drawRow(r, PAD + 24 + indent, cy, CARD_W - 48 - indent, '#dc2626', 'rgba(220,38,38,0.09)', 'rgba(220,38,38,0.34)');
+      cy += r.h + 10;
+    });
     ctx.fillStyle = '#0e7490';
     ctx.font = `800 22px ${FONT_SANS}`;
     ctx.fillText('▸ 其中「呼吸衰竭」細項：', PAD + 26, cy + 32);
@@ -805,7 +978,7 @@
     const q = getChecklistQualification();
     const lines = [
       '【巴陵接駁救護｜適應症評估 CHECK LIST】',
-      `單位：${sanitizeCallsign(state.unitCallsign)}`,
+      `呼號：${sanitizeCallsign(state.unitCallsign)}`,
       `時間：${formatDateTime(new Date())}`
     ];
     if (isValidCoord(state.gps.lat, state.gps.lng)) {
@@ -817,7 +990,7 @@
       lines.push('', `▸ ${title}`);
       hits.forEach((i) => lines.push(`☑ ${i.plain} [${state.checks[i.id].time}]`));
     };
-    collect('致命性過敏性休克', [...CHECKLIST_SECTIONS.anaphylaxisCore, ...CHECKLIST_SECTIONS.anaphylaxisResp]);
+    collect('致命性過敏性休克', [...CHECKLIST_SECTIONS.anaphylaxisCore, ...CHECKLIST_SECTIONS.anaphylaxisShockSigns, ...CHECKLIST_SECTIONS.anaphylaxisResp]);
     collect('呼吸衰竭需活人插管個案', [...CHECKLIST_SECTIONS.intubationResp, CHECKLIST_SECTIONS.intubationMust]);
     if (q.total === 0) lines.push('', '（尚未勾選任何細項）');
     return lines.join('\n');
@@ -832,42 +1005,19 @@
     const filename = `baling_ems_checklist_${formatFileStamp()}.png`;
     const dataUrl = canvas.toDataURL('image/png');
 
-    // Update preview immediately so UI responds within <20ms
     const previewImg = document.getElementById('share-preview-img');
     if (previewImg) previewImg.src = dataUrl;
     const modal = document.getElementById('modal-share');
     if (modal) modal.hidden = false;
 
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-    // Explicitly release backing store memory on mobile devices
     canvas.width = 0;
     canvas.height = 0;
 
-    if (seq !== shareExportSeq) return; // Discard stale export if tapped again
-    const file = blob ? new File([blob], filename, { type: 'image/png' }) : null;
-
+    if (seq !== shareExportSeq) return;
     state.lastShareBlob = blob;
-    state.lastShareFile = file;
     state.lastShareFilename = filename;
     state.lastShareDataUrl = dataUrl;
-
-    const nativeBtn = document.getElementById('btn-native-line-share');
-    const canNative = Boolean(file && navigator.canShare && navigator.canShare({ files: [file] }));
-    if (nativeBtn) nativeBtn.hidden = !canNative;
-  }
-
-  async function triggerNativeShareToLine() {
-    if (!state.lastShareFile) return;
-    try {
-      await navigator.share({
-        files: [state.lastShareFile],
-        title: '巴陵接駁救護 CHECK LIST',
-        text: buildLineShareTextSummary()
-      });
-      showToast('已開啟系統分享，請選擇 LINE 傳送圖片');
-    } catch (err) {
-      if (err && err.name !== 'AbortError') showToast('無法直接呼叫系統分享，請改用「下載圖片」或「複製圖片」');
-    }
   }
 
   function downloadShareImage() {
@@ -878,7 +1028,7 @@
     document.body.appendChild(a);
     a.click();
     a.remove();
-    showToast('已下載檢核表圖片（PNG），可直接於 LINE 選取傳送');
+    showToast('已下載檢核表圖片（PNG）');
   }
 
   async function copyShareImageToClipboard() {
@@ -897,13 +1047,11 @@
 
   function openLineTextShare() {
     const safeUrl = sanitizeExternalUrl(`https://line.me/R/share?text=${encodeURIComponent(buildLineShareTextSummary())}`);
-    if (safeUrl !== '#') {
-      window.open(safeUrl, '_blank', 'noopener,noreferrer');
-    }
+    if (safeUrl !== '#') window.open(safeUrl, '_blank', 'noopener,noreferrer');
   }
 
   // --------------------------------------------------------------------------
-  // 9. Concurrency-Safe OSRM Routing Engine (Strict Schema & Bounds Checks)
+  // 11. Concurrency-Safe OSRM Routing Engine
   // --------------------------------------------------------------------------
   function computeOfflineTable(originLat, originLng) {
     const MOUNTAIN_FACTOR = 1.35;
@@ -947,10 +1095,7 @@
       SHUTTLE_LOCATIONS.forEach((loc, idx) => {
         const d = distRow[idx + 1];
         const t = durRow[idx + 1];
-        if (
-          typeof d === 'number' && Number.isFinite(d) && d >= 0 && d < 5000000 &&
-          typeof t === 'number' && Number.isFinite(t) && t >= 0 && t < 86400
-        ) {
+        if (typeof d === 'number' && Number.isFinite(d) && d >= 0 && d < 5000000 && typeof t === 'number' && Number.isFinite(t) && t >= 0 && t < 86400) {
           out[loc.id] = { distanceM: d, durationS: t, mode: 'osrm' };
           validCount += 1;
         }
@@ -978,12 +1123,10 @@
     renderLocations();
 
     const osrm = await queryOsrmTable(originLat, originLng, state.myAbortController.signal);
-    if (seq !== state.myRouteSeq) return; // Stale response discarded safely!
+    if (seq !== state.myRouteSeq) return;
     if (osrm) {
       const merged = Object.create(null);
-      SHUTTLE_LOCATIONS.forEach((l) => {
-        merged[l.id] = osrm[l.id] || offline[l.id];
-      });
+      SHUTTLE_LOCATIONS.forEach((l) => { merged[l.id] = osrm[l.id] || offline[l.id]; });
       state.routes = merged;
       state.routeSource = 'osrm';
       state.gps.lastRouteLat = originLat;
@@ -996,29 +1139,20 @@
   async function loadSupportUnitRoutes(unitKey) {
     if (!hasOwn(SUPPORT_UNITS, unitKey)) return;
     const unit = SUPPORT_UNITS[unitKey];
-
     const cached = state.supportRoutesCache[unitKey];
-    if (cached && cached.mode === 'osrm') {
-      renderLocations();
-      return;
-    }
+    if (cached && cached.mode === 'osrm') { renderLocations(); return; }
 
     const offline = computeOfflineTable(unit.lat, unit.lng);
-    if (!cached) {
-      state.supportRoutesCache[unitKey] = { routes: offline, mode: 'offline' };
-    }
+    if (!cached) state.supportRoutesCache[unitKey] = { routes: offline, mode: 'offline' };
     renderLocations();
 
-    // Deduplicate concurrent requests for the same fire station
     if (state.supportInFlight[unitKey]) return;
     state.supportInFlight[unitKey] = true;
     try {
       const osrm = await queryOsrmTable(unit.lat, unit.lng, null);
       if (osrm) {
         const merged = Object.create(null);
-        SHUTTLE_LOCATIONS.forEach((l) => {
-          merged[l.id] = osrm[l.id] || offline[l.id];
-        });
+        SHUTTLE_LOCATIONS.forEach((l) => { merged[l.id] = osrm[l.id] || offline[l.id]; });
         state.supportRoutesCache[unitKey] = { routes: merged, mode: 'osrm' };
         if (state.supportUnit === unitKey) renderLocations();
       }
@@ -1031,15 +1165,13 @@
     if (!hasOwn(SUPPORT_UNITS, unitKey)) return;
     state.supportUnit = unitKey;
     try { localStorage.setItem(STORAGE_KEY_SUPPORT, unitKey); } catch (_) {}
-    document.querySelectorAll('.support-select').forEach((sel) => {
-      if (sel.value !== unitKey) sel.value = unitKey;
-    });
+    document.querySelectorAll('.support-select').forEach((sel) => { if (sel.value !== unitKey) sel.value = unitKey; });
     loadSupportUnitRoutes(unitKey);
     showToast(`支援單位已切換為「${SUPPORT_UNITS[unitKey].name}」`);
   }
 
   // --------------------------------------------------------------------------
-  // 10. Automatic GPS + 「目前位置」 Button
+  // 12. Automatic GPS + 「目前位置」 Button
   // --------------------------------------------------------------------------
   function updateOriginButtonsUi() {
     document.getElementById('btn-use-current-gps')?.classList.toggle('active-origin', state.originMode === 'gps');
@@ -1056,19 +1188,13 @@
     if (g.status === 'locked' && isValidCoord(g.lat, g.lng)) {
       const acc = typeof g.accuracy === 'number' && Number.isFinite(g.accuracy) ? `±${Math.round(g.accuracy)}m` : '高精準';
       if (bannerTitle) bannerTitle.textContent = `目前位置（GPS 已定位，精準度 ${acc}）`;
-      if (bannerSub) {
-        const modeTxt = state.routeSource === 'osrm' ? '即時道路導航估算' : '山區離線距離估算';
-        bannerSub.textContent = `座標 ${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} ｜ ${modeTxt} ｜ 更新 ${g.updatedAt}`;
-      }
+      if (bannerSub) bannerSub.textContent = `座標 ${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} ｜ ${state.routeSource === 'osrm' ? '即時道路導航估算' : '山區離線距離估算'} ｜ 更新 ${g.updatedAt}`;
     } else if (g.status === 'searching') {
       if (bannerTitle) bannerTitle.textContent = '正在取得目前位置 GPS 定位...';
       if (bannerSub) bannerSub.textContent = '請允許瀏覽器定位權限，即可自動計算目前位置至各接駁點車程。';
     } else if (g.status === 'simulated' && isValidCoord(g.lat, g.lng)) {
       if (bannerTitle) bannerTitle.textContent = `使用參考起點：${g.label}`;
-      if (bannerSub) {
-        const modeTxt = state.routeSource === 'osrm' ? '即時道路導航估算' : '山區離線距離估算';
-        bannerSub.textContent = `座標 ${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} ｜ ${modeTxt}（點按「目前位置」可切回即時 GPS）`;
-      }
+      if (bannerSub) bannerSub.textContent = `座標 ${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} ｜ ${state.routeSource === 'osrm' ? '即時道路導航估算' : '山區離線距離估算'}（點按「目前位置」可切回即時 GPS）`;
     } else {
       if (bannerTitle) bannerTitle.textContent = g.status === 'denied' ? '尚未授權 GPS 定位權限' : '暫時無法取得目前位置 GPS';
       if (bannerSub) bannerSub.textContent = '請確認裝置定位已開啟後點按「目前位置」，或先以巴陵／復興分隊試算。';
@@ -1079,11 +1205,7 @@
     if (state.originMode !== 'gps' || !pos || !pos.coords) return;
     const { latitude, longitude, accuracy } = pos.coords;
     if (!isValidCoord(latitude, longitude)) return;
-
-    const moved =
-      state.gps.lastRouteLat == null
-        ? Infinity
-        : haversineMeters(state.gps.lastRouteLat, state.gps.lastRouteLng, latitude, longitude);
+    const moved = state.gps.lastRouteLat == null ? Infinity : haversineMeters(state.gps.lastRouteLat, state.gps.lastRouteLng, latitude, longitude);
 
     state.gps.status = 'locked';
     state.gps.lat = latitude;
@@ -1092,10 +1214,7 @@
     state.gps.updatedAt = formatTimeHMS(new Date());
     state.gps.label = '';
     updateGpsUi();
-
-    if (moved > 150 || state.routeSource !== 'osrm') {
-      fetchMyRoutes(latitude, longitude);
-    }
+    if (moved > 150 || state.routeSource !== 'osrm') fetchMyRoutes(latitude, longitude);
   }
 
   function onPositionError(err) {
@@ -1113,7 +1232,6 @@
       if (isUserClick) showToast('此瀏覽器不支援 GPS 定位');
       return;
     }
-
     state.gps.status = 'searching';
     state.gps.lastRouteLat = null;
     updateGpsUi();
@@ -1125,14 +1243,12 @@
       maximumAge: isUserClick ? 0 : 10000
     });
 
-    if (state.gps.watchId != null) {
-      navigator.geolocation.clearWatch(state.gps.watchId);
-    }
-    state.gps.watchId = navigator.geolocation.watchPosition(
-      onPositionSuccess,
-      () => {},
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
-    );
+    if (state.gps.watchId != null) navigator.geolocation.clearWatch(state.gps.watchId);
+    state.gps.watchId = navigator.geolocation.watchPosition(onPositionSuccess, () => {}, {
+      enableHighAccuracy: true,
+      timeout: 15000,
+      maximumAge: 10000
+    });
   }
 
   function useReferenceOrigin(key) {
@@ -1152,22 +1268,28 @@
   }
 
   // --------------------------------------------------------------------------
-  // 11. Page 3 — Zero-innerHTML Location Card Renderer
+  // 13. Page 3 — Location Cards + Req #11「ALS車先到 (10-20分鐘優先建議)」
   // --------------------------------------------------------------------------
-  function buildLocationCard(loc, fastestId) {
+  function buildLocationCard(loc) {
     const myRoute = state.routes[loc.id];
     const supUnit = SUPPORT_UNITS[state.supportUnit];
     const supRoute = state.supportRoutesCache[state.supportUnit]?.routes?.[loc.id];
-    const isFastest = loc.id === fastestId && Boolean(myRoute);
 
-    const a = el('a', `loc-card${isFastest ? ' fastest' : ''}`);
+    // Calculate ALS lead time (positive = ALS arrives earlier than us)
+    let leadMin = null;
+    let isSweetSpot = false;
+    if (myRoute && supRoute) {
+      leadMin = Math.round((myRoute.durationS - supRoute.durationS) / 60);
+      isSweetSpot = leadMin >= 10 && leadMin <= 20;
+    }
+
+    const a = el('a', `loc-card${isSweetSpot ? ' sweet-spot' : ''}`);
     a.href = buildGoogleMapsNavUrl(loc);
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.dataset.station = loc.station;
     a.setAttribute('aria-label', `開啟 Google Maps 導航至 ${loc.stationName} ${loc.num} ${loc.name}`);
 
-    // Top row
     const top = el('div', 'loc-top');
     const idWrap = el('div', 'loc-id-wrap');
     idWrap.appendChild(el('span', 'loc-num tabular', loc.num));
@@ -1188,7 +1310,6 @@
     });
     top.append(idWrap, qrBtn);
 
-    // Telemetry stack
     const myOriginLabel =
       state.originMode === 'gps'
         ? '目前位置'
@@ -1217,12 +1338,16 @@
       makeTelemetryRow('support-row', ICON_SPECS.support, `支援：${supUnit.name}`, supEtaStr, supDistStr)
     );
 
-    // Footer row
     const footer = el('div', 'loc-footer');
     const badges = el('div', 'loc-badges');
-    if (isFastest) badges.appendChild(el('span', 'tag-pill tag-emerald', '最快抵達'));
-    if (myRoute && supRoute && supRoute.durationS <= myRoute.durationS) {
-      badges.appendChild(el('span', 'tag-pill tag-indigo', 'ALS 可先到先等'));
+    if (leadMin != null && leadMin >= 0) {
+      if (isSweetSpot) {
+        badges.appendChild(el('span', 'tag-pill tag-emerald', `優先推薦｜ALS 先到 ${leadMin} 分`));
+      } else if (leadMin === 0) {
+        badges.appendChild(el('span', 'tag-pill tag-indigo', 'ALS 同步抵達'));
+      } else {
+        badges.appendChild(el('span', 'tag-pill tag-indigo', `ALS 先到 ${leadMin} 分`));
+      }
     }
     if (myRoute || supRoute) {
       const isOsrm = myRoute?.mode === 'osrm' || supRoute?.mode === 'osrm';
@@ -1238,42 +1363,51 @@
   }
 
   function renderLocations() {
-    let fastestId = null;
-    let bestDur = Infinity;
-    SHUTTLE_LOCATIONS.forEach((loc) => {
-      const r = state.routes[loc.id];
-      if (r && typeof r.durationS === 'number' && r.durationS < bestDur) {
-        bestDur = r.durationS;
-        fastestId = loc.id;
-      }
-    });
-
     const fuxingGroup = document.getElementById('group-fuxing');
     const balingGroup = document.getElementById('group-baling');
-    const sortedGroup = document.getElementById('group-sorted');
+    const alsGroup = document.getElementById('group-als-first');
+    const adviceBanner = document.getElementById('als-advice-banner');
 
-    const fillGrid = (gridId, items) => {
+    if (adviceBanner) adviceBanner.hidden = !state.alsFirstOnly;
+
+    const fillGrid = (gridId, items, emptyMsg) => {
       const grid = document.getElementById(gridId);
       if (!grid) return;
       const frag = document.createDocumentFragment();
-      items.forEach((loc) => frag.appendChild(buildLocationCard(loc, fastestId)));
+      if (items.length === 0 && emptyMsg) {
+        frag.appendChild(el('div', 'empty-state-card', emptyMsg));
+      } else {
+        items.forEach((loc) => frag.appendChild(buildLocationCard(loc)));
+      }
       grid.replaceChildren(frag);
     };
 
-    if (state.sortByEta) {
+    // Req #11: ALS車先到 mode -> filter ONLY where ALS arrives before/with us, sorted by ALS fastest arrival
+    if (state.alsFirstOnly) {
       if (fuxingGroup) fuxingGroup.hidden = true;
       if (balingGroup) balingGroup.hidden = true;
-      if (sortedGroup) {
-        sortedGroup.hidden = false;
-        const list = SHUTTLE_LOCATIONS.filter(
-          (l) => state.stationFilter === 'all' || l.station === state.stationFilter
-        ).sort((a, b) => (state.routes[a.id]?.durationS ?? Infinity) - (state.routes[b.id]?.durationS ?? Infinity));
-        fillGrid('grid-sorted', list);
+      if (alsGroup) {
+        alsGroup.hidden = false;
+        const supRoutes = state.supportRoutesCache[state.supportUnit]?.routes;
+        const filtered = SHUTTLE_LOCATIONS
+          .filter((l) => state.stationFilter === 'all' || l.station === state.stationFilter)
+          .filter((l) => {
+            const mr = state.routes[l.id];
+            const sr = supRoutes?.[l.id];
+            return Boolean(mr && sr && sr.durationS <= mr.durationS);
+          })
+          .sort((a, b) => (supRoutes[a.id]?.durationS ?? Infinity) - (supRoutes[b.id]?.durationS ?? Infinity));
+
+        const hasMyLoc = Object.keys(state.routes).length > 0;
+        const emptyMsg = !hasMyLoc
+          ? '尚未取得我方位置（請按「目前位置」或選擇「巴陵／復興分隊試算」後即可篩選 ALS 先到接駁點）。'
+          : `目前所選條件下沒有「${SUPPORT_UNITS[state.supportUnit].name}」先抵達的接駁點，建議改選「全部地點」或更換其他支援分隊。`;
+        fillGrid('grid-als-first', filtered, emptyMsg);
       }
       return;
     }
 
-    if (sortedGroup) sortedGroup.hidden = true;
+    if (alsGroup) alsGroup.hidden = true;
     const showFuxing = state.stationFilter === 'all' || state.stationFilter === 'fuxing';
     const showBaling = state.stationFilter === 'all' || state.stationFilter === 'baling';
 
@@ -1292,15 +1426,14 @@
     if (!modal) return;
     document.getElementById('qr-modal-title').textContent = `${loc.stationName} ${loc.num}｜${loc.name}`;
     document.getElementById('qr-modal-sub').textContent = loc.sub;
-    const imgEl = document.getElementById('qr-modal-img');
-    imgEl.src = SAFE_QR_PATH_RE.test(loc.qrPath) ? loc.qrPath : '';
+    document.getElementById('qr-modal-img').src = SAFE_QR_PATH_RE.test(loc.qrPath) ? loc.qrPath : '';
     document.getElementById('qr-modal-nav-link').href = buildGoogleMapsNavUrl(loc);
     document.getElementById('qr-modal-pin-link').href = sanitizeExternalUrl(loc.shortUrl);
     modal.hidden = false;
   }
 
   // --------------------------------------------------------------------------
-  // 12. PWA Registration & Install
+  // 14. PWA Registration & Install (加入桌面)
   // --------------------------------------------------------------------------
   function initPwa() {
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
@@ -1312,7 +1445,7 @@
     });
     window.addEventListener('appinstalled', () => {
       state.deferredInstallPrompt = null;
-      showToast('已成功安裝「巴陵接駁救護 V3」至主畫面');
+      showToast('已成功加入桌面');
     });
   }
 
@@ -1328,7 +1461,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // 13. Bind Events & Boot
+  // 15. Bind Events & Boot
   // --------------------------------------------------------------------------
   function bindEvents() {
     document.querySelectorAll('[data-page-target]').forEach((btn) => {
@@ -1346,10 +1479,28 @@
       });
     });
 
-    document.getElementById('unit-callsign-input')?.addEventListener('input', (e) => {
-      state.unitCallsign = sanitizeCallsign(e.target.value);
-      try { localStorage.setItem(STORAGE_KEY_UNIT, state.unitCallsign); } catch (_) {}
+    // Req #5: Callsign presets (巴陵 95 / 93 / 91) + custom input
+    document.querySelectorAll('[data-callsign-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-callsign-preset');
+        if (CALLSIGN_PRESETS.includes(val)) setCallsign(val, true);
+      });
     });
+
+    document.getElementById('unit-callsign-input')?.addEventListener('input', (e) => {
+      setCallsign(e.target.value, true);
+    });
+
+    // Req #1 & #8: Tap collapsed header to expand smoothly back to top
+    [document.getElementById('header-workflow'), document.getElementById('header-checklist')].forEach((hdr) => {
+      hdr?.addEventListener('click', (e) => {
+        if (hdr.classList.contains('is-collapsed') && !e.target.closest('button, input, a')) {
+          hdr.classList.remove('is-collapsed');
+        }
+      });
+    });
+
+    window.addEventListener('scroll', updateCollapsibleHeaders, { passive: true });
 
     document.getElementById('btn-theme')?.addEventListener('click', toggleTheme);
     document.getElementById('btn-install-pwa')?.addEventListener('click', handleInstallClick);
@@ -1367,7 +1518,6 @@
     document.getElementById('btn-share-line')?.addEventListener('click', openLineShareModal);
     document.getElementById('btn-share-line-top')?.addEventListener('click', openLineShareModal);
 
-    document.getElementById('btn-native-line-share')?.addEventListener('click', triggerNativeShareToLine);
     document.getElementById('btn-download-png')?.addEventListener('click', downloadShareImage);
     document.getElementById('btn-copy-png')?.addEventListener('click', copyShareImageToClipboard);
     document.getElementById('btn-line-text')?.addEventListener('click', openLineTextShare);
@@ -1383,10 +1533,11 @@
       });
     });
 
-    document.getElementById('btn-sort-eta')?.addEventListener('click', (e) => {
-      state.sortByEta = !state.sortByEta;
-      e.currentTarget.classList.toggle('active', state.sortByEta);
-      e.currentTarget.textContent = state.sortByEta ? '✓ 依最快抵達排序' : '依最快抵達排序';
+    // Req #11: ALS車先到 toggle button
+    document.getElementById('btn-als-first')?.addEventListener('click', (e) => {
+      state.alsFirstOnly = !state.alsFirstOnly;
+      e.currentTarget.classList.toggle('active', state.alsFirstOnly);
+      e.currentTarget.textContent = state.alsFirstOnly ? '✓ ALS車先到' : 'ALS車先到';
       renderLocations();
     });
 
@@ -1397,9 +1548,7 @@
       });
     });
     document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
-      backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) backdrop.hidden = true;
-      });
+      backdrop.addEventListener('click', (e) => { if (e.target === backdrop) backdrop.hidden = true; });
     });
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop').forEach((m) => { m.hidden = true; });
@@ -1409,8 +1558,11 @@
   document.addEventListener('DOMContentLoaded', () => {
     loadSavedState();
     updateThemeLabel();
+    syncCallsignUi();
     renderChecklist();
     renderLocations();
+    initCarousel('indications');
+    initCarousel('outcomes');
     bindEvents();
     initPwa();
     requestCurrentGPS(false);
