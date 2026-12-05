@@ -3,19 +3,21 @@
    Strict origin/response allowlist, zero opaque/error cache poisoning
    ========================================================================== */
 
-const CACHE_NAME = 'baling-ems-pwa-v3.4.0';
+const CACHE_NAME = 'baling-ems-pwa-v3.5.0';
 const ALLOWED_FONT_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
-const APP_SHELL_RE = /(?:\/|\/index\.html|\/styles\.css|\/app\.js|\/manifest\.webmanifest)$/;
+const APP_SHELL_RE = /(?:\/|\/index\.html|\/styles\.css|\/auth\.js|\/app\.js|\/manifest\.webmanifest)$/;
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './auth.js',
   './app.js',
   './manifest.webmanifest',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/apple-touch-icon.png',
+  './manifest.webmanifest?v=350',
+  './icons/icon-192.png?v=350',
+  './icons/icon-512.png?v=350',
+  './icons/apple-touch-icon.png?v=350',
   './assets/qr/fuxing_qr_1.png',
   './assets/qr/fuxing_qr_2.png',
   './assets/qr/fuxing_qr_3.png',
@@ -61,12 +63,25 @@ self.addEventListener('fetch', (event) => {
 
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
 
-  // Never cache live routing API; fail cleanly when offline
+  // Never cache live routing API or revocation list
   if (url.hostname === 'router.project-osrm.org') {
     event.respondWith(
       fetch(request).catch(
         () =>
           new Response(JSON.stringify({ code: 'Offline' }), {
+            headers: { 'Content-Type': 'application/json; charset=utf-8' },
+            status: 503
+          })
+      )
+    );
+    return;
+  }
+
+  if (url.origin === self.location.origin && url.pathname.endsWith('/revoked.json')) {
+    event.respondWith(
+      fetch(request, { cache: 'no-store' }).catch(
+        () =>
+          new Response(JSON.stringify({ offline: true }), {
             headers: { 'Content-Type': 'application/json; charset=utf-8' },
             status: 503
           })

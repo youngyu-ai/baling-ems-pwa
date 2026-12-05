@@ -1707,6 +1707,14 @@
     });
   }
 
+  let telemetryBooted = false;
+  function startAuthorizedTelemetry() {
+    if (telemetryBooted) return;
+    telemetryBooted = true;
+    requestCurrentGPS(false);
+    loadSupportUnitRoutes(state.supportUnit);
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     loadSavedState();
     updateThemeLabel();
@@ -1717,7 +1725,10 @@
     initCarousel('outcomes');
     bindEvents();
     initPwa();
-    requestCurrentGPS(false);
-    loadSupportUnitRoutes(state.supportUnit);
+    if (window.ALS_AUTH && window.ALS_AUTH.isAuthorized()) {
+      startAuthorizedTelemetry();
+    } else {
+      window.addEventListener('als-auth-unlocked', startAuthorizedTelemetry, { once: true });
+    }
   });
 })();

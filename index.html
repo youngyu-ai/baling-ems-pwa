@@ -11,9 +11,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="ALS接駁">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest?v=350">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=350">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png?v=350">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" crossorigin="anonymous">
@@ -22,8 +22,49 @@
 <body>
   <div class="mac-wallpaper" aria-hidden="true"></div>
 
-  <div class="mac-shell">
-    <div class="mac-window" role="application" aria-label="巴陵接駁救護 V3">
+  <!-- =====================================================================
+       SCHEME 1: Single-Device ECDSA P-256 Authorization Gate
+       ===================================================================== -->
+  <section id="auth-gate" class="auth-gate" aria-label="單機裝置授權驗證">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="./icons/icon-192.png?v=350" alt="ALS接駁 圖示" class="auth-icon" width="76" height="76">
+        <div>
+          <h1 class="auth-title">ALS接駁</h1>
+          <p class="auth-subtitle">桃園偏遠地區接駁救護系統｜單機授權驗證</p>
+        </div>
+      </div>
+
+      <div id="auth-loading" class="auth-loading">
+        <span>正在驗證本機加密憑證...</span>
+      </div>
+
+      <div id="auth-form-wrap" class="auth-form-wrap" hidden>
+        <div class="auth-step">
+          <div class="auth-step-label">步驟 1｜傳送本機專屬「裝置申請碼」給管理員</div>
+          <div class="auth-did-box">
+            <code id="auth-device-id" class="auth-did-code tabular">ALS-....-....-....</code>
+            <div class="auth-did-btns">
+              <button type="button" id="btn-copy-device-id" class="btn btn-sm">複製申請碼</button>
+              <button type="button" id="btn-line-device-id" class="btn btn-line btn-sm">LINE 傳給管理員</button>
+            </div>
+          </div>
+          <p class="auth-hint">本申請碼由裝置內建加密金鑰（IndexedDB 不可匯出金鑰）產生，每台手機／平板皆唯一。</p>
+        </div>
+
+        <div class="auth-step">
+          <label for="auth-token-input" class="auth-step-label">步驟 2｜貼上管理員核發之「單機專屬授權碼」</label>
+          <textarea id="auth-token-input" class="auth-textarea" rows="3" placeholder="請貼上 ALS1. 開頭之完整授權碼..." spellcheck="false" autocomplete="off"></textarea>
+          <div id="auth-error-msg" class="auth-error" role="alert" hidden></div>
+          <button type="button" id="btn-activate-license" class="btn btn-primary w-full">啟用並綁定此裝置</button>
+          <p class="auth-hint">單機授權採 ECDSA P-256 非對稱數位簽章，僅綁定本裝置有效（轉傳他機無法開啟），完成後支援 100% 山區離線使用。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="app-shell" class="mac-shell" hidden>
+    <div class="mac-window" role="application" aria-label="ALS接駁">
       <main class="mac-content">
 
         <!-- ===============================================================
@@ -491,13 +532,16 @@
       </main>
 
       <footer class="mac-footer">
-        <span>巴陵接駁救護作業規範（第三版 V3.3 PWA）</span>
+        <span>ALS接駁｜巴陵接駁救護作業規範（V3.5 PWA）</span>
+        <button type="button" id="btn-open-auth-info" class="footer-auth-btn">
+          <span id="footer-auth-badge" hidden></span>
+        </button>
       </footer>
     </div>
   </div>
 
   <!-- Universal Floating Bottom Dock -->
-  <div class="floating-dock-wrap">
+  <div id="app-dock" class="floating-dock-wrap" hidden>
     <nav class="mobile-dock" role="tablist" aria-label="主要頁面導覽">
       <button type="button" class="dock-btn" role="tab" aria-selected="true" data-page-target="page-workflow">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
@@ -515,7 +559,7 @@
     </nav>
   </div>
 
-  <!-- Modal 1: PNG Preview & Download / Copy / LINE Text (附件四：已移除一鍵分享圖片到 LINE 按鈕) -->
+  <!-- Modal 1: PNG Preview & Download / Copy / LINE Text -->
   <div id="modal-share" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" hidden>
     <div class="modal-sheet">
       <div class="modal-header">
@@ -569,7 +613,7 @@
         </button>
       </div>
       <div class="modal-body">
-        <p class="hero-desc m-0">將「巴陵接駁救護 V3」加入手機或平板桌面，即可享有全螢幕 App 體驗、離線快取與自動 GPS 定位：</p>
+        <p class="hero-desc m-0">將「ALS接駁」加入手機或平板桌面，即可享有全螢幕 App 體驗、離線快取與自動 GPS 定位：</p>
         <div class="tri-box">
           <h4>iPhone / iPad（Safari）</h4>
           <p>點擊下方工具列的「分享」圖示 → 選擇「加入主畫面」→ 點擊「新增」。</p>
@@ -582,8 +626,29 @@
     </div>
   </div>
 
+  <!-- Modal 4: Device Authorization Details -->
+  <div id="modal-auth-info" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="auth-info-title" hidden>
+    <div class="modal-sheet modal-sheet-sm">
+      <div class="modal-header">
+        <h3 id="auth-info-title" class="modal-title">本機單機授權資訊</h3>
+        <button type="button" class="icon-btn" data-close-modal aria-label="關閉視窗">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="tri-box">
+          <div class="record-row"><span>授權人員</span><strong id="auth-info-holder">—</strong></div>
+          <div class="record-row"><span>綁定裝置碼</span><strong id="auth-info-did" class="tabular">—</strong></div>
+          <div class="record-row"><span>有效期限</span><strong id="auth-info-exp" class="tabular">—</strong></div>
+        </div>
+        <button type="button" id="btn-deauth-device" class="btn btn-danger w-full">解除此裝置授權綁定</button>
+      </div>
+    </div>
+  </div>
+
   <div id="mac-toast" class="mac-toast" role="status" aria-live="polite"></div>
 
+  <script src="./auth.js" defer></script>
   <script src="./app.js" defer></script>
 </body>
 </html>
